@@ -37,7 +37,7 @@ docker compose logs visiblehound   # 查看首次设置所需的初始化码
 |---|---|---|
 | 上传文件 | 站点 → 日志 → 上传 | nginx/Apache combined、vhost_combined、JSON 行、Cloudflare Logpush，可为 `.gz` |
 | 挂载目录 | `LOG_PATH` 指向日志目录，站点里填 `access.log*` | 每 15 分钟增量读取，识别轮转；文件须对 uid 1000 可读 |
-| Cloudflare | 填 Zone ID 和 Analytics Read token | 每 6 小时同步。**尚未用真实账号验证** |
+| Cloudflare | 填 Zone ID 和 Analytics Read token | 每 6 小时同步。已用真实账号（免费套餐）验证 |
 
 - **不保存原始日志和 IP**，只保存按天汇总的计数。IP 只在导入时用来核对厂商公布的网段。
 - **访问日志与 Cloudflare 分开显示，从不相加**：两者会重叠；Cloudflare 是采样估算，零不等于没来过；免费套餐没有来源（referrer）数据。

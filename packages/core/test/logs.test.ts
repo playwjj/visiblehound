@@ -38,6 +38,8 @@ describe('crawler matching', () => {
     expect(match(UA)?.token).toBe('GPTBot');
     expect(match('Mozilla/5.0 (compatible; Claude-SearchBot/1.0)')?.token).toBe('Claude-SearchBot');
     expect(match('notGPTBotty/1.0')).toBeNull();
+    expect(match('Mozilla/5.0 (compatible; Baiduspider-render/2.0; +http://www.baidu.com/search/spider.html)')?.token).toBe('Baiduspider');
+    expect(match('Googlebot-Image/1.0')).toBeNull();
     expect(match('foo examplebot/2')?.token).toBe('ExampleBot');
   });
   it('ignores generic words and ordinary browsers', () => {

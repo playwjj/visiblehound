@@ -80,7 +80,8 @@ export function crawlerMatcher(crawlers: Crawler[]): CrawlerMatcher {
   const byToken = new Map(usable.map((c) => [c.token.toLowerCase(), c]));
   if (!usable.length) return () => null;
   const escaped = usable.map((c) => c.token.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
-  const re = new RegExp(`(?<![\\w-])(${escaped.join('|')})(?![\\w-])`, 'i');
+  // Baidu's rendering fetcher calls itself Baiduspider-render but obeys the Baiduspider group.
+  const re = new RegExp(`(?<![\\w-])(${escaped.join('|')})(?:-render)?(?![\\w-])`, 'i');
   const cache = new Map<string, Crawler | null>(); // user agents repeat heavily
   return (ua) => {
     const hit = cache.get(ua);

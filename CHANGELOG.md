@@ -2,6 +2,17 @@
 
 Any change to weights, thresholds or checks that can move a score is listed under **Scoring**.
 
+## Unreleased
+
+- Log statistics now count `Baiduspider-render` as Baiduspider. Before, most Baidu visits could be missing.
+- Unverified requests under a crawler's name for sensitive files (`/.env`, `/.git/HEAD`, `/.aws/credentials` and similar) are reported as suspected scanning and left out of the crawler statistics. Before, they could show up as dead links. This also applies to data already imported.
+- The diagnosis warns when such a file was answered with a 2xx status.
+- Cloudflare sync is now verified against real zones on the Free plan.
+
+**Scoring**
+
+- No change.
+
 ## 0.3.1 (2026-12-29)
 
 - Search crawlers outside the scored list, such as ExaSearchBot, are now reported when robots.txt blocks them. Before, the audit could say "None blocked" even after `crawlers update`. The check is now called *Other AI crawlers (not scored)* and shows a warning in this case.

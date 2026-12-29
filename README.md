@@ -35,7 +35,7 @@ Open `http://localhost:8080`, enter the setup code and choose a password. MariaD
 |---|---|---|
 | Upload | Site → Logs → Upload | nginx/Apache combined, vhost_combined, JSON lines, Cloudflare Logpush, optionally `.gz` |
 | Mounted directory | Point `LOG_PATH` at your logs, enter `access.log*` in the site | Read every 15 minutes, follows rotation; files must be readable by uid 1000 |
-| Cloudflare | Zone ID and an Analytics Read token | Synced every 6 hours. **Not yet verified against a real account** |
+| Cloudflare | Zone ID and an Analytics Read token | Synced every 6 hours. Verified against real zones on the Free plan |
 
 - **Raw lines and IP addresses are never stored**, only daily counts. Addresses are compared with the vendors' published ranges during import and then dropped.
 - **Access logs and Cloudflare are shown separately and never added**, because they overlap. Cloudflare figures are sampled estimates: zero does not mean no visits. Its Free plan has no referrer data.

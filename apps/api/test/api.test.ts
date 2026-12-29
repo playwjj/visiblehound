@@ -277,6 +277,20 @@ describe('logs', () => {
     for await (const x of splitLines((async function* () { for (const b of data) yield Buffer.from([b]); })(), true)) out.push(x);
     expect(out).toEqual([['é1', 4], ['', 1], ['long', 4]]);
   });
+  it('separates scanners that borrow a crawler name, and warns about exposed files', async () => {
+    const site = (await call('POST', '/api/sites', { name: 'Scan', url: targetUrl, schedule: 'off' })).body.id;
+    const ua = 'Mozilla/5.0 (compatible; Bytespider)'; // publishes no ranges, so it stays unverified
+    const body = ['/.env.local', '/.git/HEAD', '/app/.env'].map((p) => row('203.0.113.9', ua, p, 404)).join('') + row('203.0.113.9', ua, '/.aws/credentials', 200)
+      + row('203.0.113.9', ua, '/blog/.environment', 200) + row('203.0.113.9', ua, '/p', 200);
+    expect((await call('POST', `/api/sites/${site}/log-sources?name=scan.log`, Buffer.from(body))).status).toBe(201);
+    const d = (await call('GET', `/api/sites/${site}/insights?days=30`)).body;
+    expect(d.crawlers).toMatchObject([{ token: 'Bytespider', genuine: 2, ok: 2, notFound: 0 }]);
+    expect(d.pages.map((p: { path: string }) => p.path).sort()).toEqual(['/blog/.environment', '/p']);
+    expect(d.daily.reduce((n: number, x: { hits: number }) => n + x.hits, 0)).toBe(2);
+    const text = d.findings.map((f: { level: string; message: { en: string } }) => `${f.level} ${f.message.en}`).join('\n');
+    expect(text).toMatch(/warn Sensitive paths.*: \/\.aws\/credentials\. /);
+    expect(text).toContain('Suspected scanning: 4 unverified requests under the name of Bytespider');
+  });
 });
 
 describe('judgements', () => {
