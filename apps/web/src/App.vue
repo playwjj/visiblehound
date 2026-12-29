@@ -14,7 +14,7 @@ const logout = () => attempt(async () => { await api('POST', '/logout'); await r
   <el-config-provider :locale="lang === 'zh' ? zhCn : en">
     <header>
       <div class="bar row">
-        <router-link to="/" class="brand"><img src="/icon.svg" width="22" height="22" alt="">VisibleHound</router-link>
+        <router-link to="/" class="brand"><img src="/logo.png" width="22" height="22" alt="">VisibleHound</router-link>
         <span class="grow" />
         <template v-if="route.path !== '/login'">
           <router-link to="/">{{ t('站点', 'Sites') }}</router-link>
@@ -31,6 +31,7 @@ const logout = () => attempt(async () => { await api('POST', '/logout'); await r
 <style scoped>
 header { background:var(--surface); border-bottom:1px solid var(--grid) }
 .bar { max-width:1120px; margin:0 auto; padding:10px 20px }
+.brand img { background:#fff; border-radius:5px }
 .brand { display:flex; align-items:center; gap:8px; font-weight:650; font-size:16px; color:var(--ink) }
 .el-button+.el-button { margin-left:0 }
 </style>
