@@ -2,7 +2,7 @@
 
 Any change to weights, thresholds or checks that can move a score is listed under **Scoring**.
 
-## 0.3.0 (unreleased)
+## 0.3.0 (2026-12-29)
 
 - **Removed:** PDF export, in the web app and the CLI (`--format pdf`). The HTML report is one self-contained file; to get a PDF, print it from your browser. The Docker image no longer includes Chromium and is much smaller.
 - Reports and alerts in the web app are now in English by default. A language already saved in Settings is kept; if none was saved, reports switch from Chinese to English.

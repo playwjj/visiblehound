@@ -1,3 +1,5 @@
+import { readFile } from 'node:fs/promises';
+import { VERSION } from '../src/version.ts';
 import { describe, expect, it } from 'vitest';
 import { isAddressAllowed, mergeCrawlers, normalizeTarget, parseCommunityList, robotsSnippet, validateWeights } from '../src/index.ts';
 import { DEFAULT_WEIGHTS } from '../src/checks.ts';
@@ -170,5 +172,15 @@ describe('lists, weights and generators', () => {
     expect(parseSitemap('<html></html>')).toBeNull();
     expect(parseSitemap('<sitemapindex><sitemap><loc><![CDATA[https://a/?x=1&y=2]]></loc></sitemap><sitemap><loc>https://a/?x=1&amp;y=2</loc></sitemap></sitemapindex>')).toEqual({ kind: 'index', urls: ['https://a/?x=1&y=2', 'https://a/?x=1&y=2'] });
     expect(sample([1, 2, 3, 4, 5, 6], 3)).toEqual([1, 3, 5]);
+  });
+});
+
+describe('release', () => {
+  it('uses one version number everywhere', async () => {
+    const root = new URL('../../../', import.meta.url);
+    const read = (path: string) => readFile(new URL(path, root), 'utf8');
+    for (const dir of ['', 'apps/api/', 'apps/web/', 'packages/core/', 'packages/cli/']) expect(JSON.parse(await read(`${dir}package.json`)).version, dir || 'root').toBe(VERSION);
+    expect(await read('packages/cli/templates/github-action.yml')).toContain(`visiblehound@${VERSION} `);
+    expect(await read('CHANGELOG.md')).toContain(`\n## ${VERSION} (`);
   });
 });
