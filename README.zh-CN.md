@@ -14,11 +14,11 @@
 
 ## Web 版（Docker）
 
-多站点、定时复审与变化告警、分数走势、日志分析、分享链接、白标报告。需要 Docker Compose，镜像尚未发布，目前从源码构建：
+多站点、定时复审与变化告警、分数走势、日志分析、分享链接、白标报告。需要 Docker Compose，镜像为 [`passport888/visiblehound`](https://hub.docker.com/r/passport888/visiblehound)（amd64 与 arm64）：
 
 ```bash
 cp .env.example .env    # 首次启动前修改 DB_PASSWORD
-docker compose up -d --build
+docker compose up -d    # 如需从源码构建，加 --build
 docker compose logs visiblehound   # 查看首次设置所需的初始化码
 ```
 

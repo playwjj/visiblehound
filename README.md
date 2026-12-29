@@ -14,11 +14,11 @@
 
 ## Web app (Docker)
 
-Several sites, scheduled audits with change alerts, score history, log analysis, share links and white-label reports. Needs Docker Compose. The image is not published yet, so build from source:
+Several sites, scheduled audits with change alerts, score history, log analysis, share links and white-label reports. Needs Docker Compose. The image is [`passport888/visiblehound`](https://hub.docker.com/r/passport888/visiblehound) (amd64 and arm64):
 
 ```bash
 cp .env.example .env    # change DB_PASSWORD before the first start
-docker compose up -d --build
+docker compose up -d    # add --build to build from source instead
 docker compose logs visiblehound   # shows the setup code
 ```
 

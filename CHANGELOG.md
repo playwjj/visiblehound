@@ -2,7 +2,7 @@
 
 Any change to weights, thresholds or checks that can move a score is listed under **Scoring**.
 
-## 0.2.0 (unreleased)
+## 0.2.0 (2026-12-29)
 
 - Web app in one Docker image: several sites, scheduled audits, alerts by webhook and email, score history, share links, white-label reports.
 - Log signals: AI crawler visits and AI referrals from uploaded logs, a mounted log directory or Cloudflare analytics (not yet verified against a real account). Crawler addresses are checked against published ranges. No raw lines or addresses are stored.
