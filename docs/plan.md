@@ -1,4 +1,4 @@
-# AnswerHound 策划书
+# VisibleHound 策划书
 
 > 开源自架的 AI 可见度检测工具：输入域名，回答三个问题——AI 爬虫进得来、读得懂吗？AI 实际来抓过、带过流量吗？AI 回答里提到、引用我了吗？
 > 版本：v0.1 策划稿，2026-12-28。研究结论均附来源链接；价格与 star 数为 2026 年 12 月快照，会变动。
@@ -7,7 +7,7 @@
 
 **一句话定位**：自架、BYOK、数据诚实分层的 AI 可见度工具——审计 + 日志 + 采样三合一，单容器部署，MIT 开源。
 
-**核心事实（产品设计的地基）**：真实引用率对全行业是黑盒。不向 AI 提问，就不可能知道网站被引用多少次；商业工具卖的是提示词采样估算，同样看不到真实用户问了什么。因此 AnswerHound 把数据严格分三层并在界面上分开标注，绝不混成一个「AI 可见度分数」：
+**核心事实（产品设计的地基）**：真实引用率对全行业是黑盒。不向 AI 提问，就不可能知道网站被引用多少次；商业工具卖的是提示词采样估算，同样看不到真实用户问了什么。因此 VisibleHound 把数据严格分三层并在界面上分开标注，绝不混成一个「AI 可见度分数」：
 
 | 层 | 数据性质 | 成本 | 回答的问题 |
 |---|---|---|---|
@@ -81,14 +81,14 @@ C. 卫生项【卫生——做不扣分，缺了只提示，不当杠杆】
 
 ## 四、证据分级（审计项的依据，写进产品）
 
-研究共识（详见附录来源）：证据最强的 GEO 是「能被检索到 + 问题匹配的自包含段落 + 可核验的具体事实」；Schema、FAQ 区块、llms.txt 只有相关性或已被对照实验/官方否认。AnswerHound 的审计权重按此排，并把每项的证据等级展示给用户——这是与商业工具「玄学清单」拉开差距的地方，也是开源社区可共建、可质疑的部分。
+研究共识（详见附录来源）：证据最强的 GEO 是「能被检索到 + 问题匹配的自包含段落 + 可核验的具体事实」；Schema、FAQ 区块、llms.txt 只有相关性或已被对照实验/官方否认。VisibleHound 的审计权重按此排，并把每项的证据等级展示给用户——这是与商业工具「玄学清单」拉开差距的地方，也是开源社区可共建、可质疑的部分。
 
 ## 五、技术栈与架构
 
 **形态定版（2026-12-28 用户拍板）：核心引擎一份代码，两个壳，先 CLI 后 Web。** 审计层本质是一次性任务，CLI 天然适合且传播门槛最低；日志与采样层需要常驻服务与历史存储，归 Web 版。引擎与壳分离，CLI 不被 Web 拖慢，Web 不重写审计逻辑。
 
-- **CLI（v1 先行，不用 Docker）**：npm 包，`npx answerhound audit example.com` 直接跑，可进 CI、可脚本化；以后可再出单文件二进制。PDF 导出依赖无头 Chromium，CLI 不捆绑——检测到本机 Chrome 就用，没有则提示安装或只出 HTML/Markdown。
-- **Web（v2 起，Docker 单容器）**：沿用 Hound 家族同栈。Node + TypeScript、NestJS、Kysely、MariaDB（日志层大表按月分区或汇总表，避免原始日志无限膨胀；原始日志保留期可配）；Vue 3 + Element Plus；报告页可分享只读链接（可选开关）。pnpm monorepo、单 Docker 镜像（supervisor 入口，Chromium 与中文字体烤进镜像，PDF 零配置）、GitHub Actions CI + v* tag 发 Docker Hub `passport888/answerhound`、MIT 许可证、README 双语、中文文档为准。
+- **CLI（v1 先行，不用 Docker）**：npm 包，`npx visiblehound audit example.com` 直接跑，可进 CI、可脚本化；以后可再出单文件二进制。PDF 导出依赖无头 Chromium，CLI 不捆绑——检测到本机 Chrome 就用，没有则提示安装或只出 HTML/Markdown。
+- **Web（v2 起，Docker 单容器）**：沿用 Hound 家族同栈。Node + TypeScript、NestJS、Kysely、MariaDB（日志层大表按月分区或汇总表，避免原始日志无限膨胀；原始日志保留期可配）；Vue 3 + Element Plus；报告页可分享只读链接（可选开关）。pnpm monorepo、单 Docker 镜像（supervisor 入口，Chromium 与中文字体烤进镜像，PDF 零配置）、GitHub Actions CI + v* tag 发 Docker Hub `passport888/visiblehound`、MIT 许可证、README 双语、中文文档为准。
 - **报告三格式分工**：Web 报告页为主（分数、检查项、趋势可交互，历史对比靠它）；PDF 导出供分享（给客户/老板的正式报告，品牌头+分数+问题清单+修复建议，无头 Chromium 渲染与 Web 版同样式；白标换 logo/品牌名，商业工具的付费项开源版直接给）；JSON/Markdown 供机器读（API、CI、贴工单）。
 - **抓取**：服务端 HTTP 抓取（不跑无头浏览器做审计——审计对象正是「无 JS 时 AI 看到什么」，跑浏览器反而测错）；严格限速、遵守目标站 robots 的 Crawl-delay、标识自身 UA。
 - **任务**：DB 队列跑定时审计/采样，失败重试与告警；API key 加密存储（AES-256-GCM，同 ChatHound 做法）。
@@ -121,7 +121,7 @@ C. 卫生项【卫生——做不扣分，缺了只提示，不当杠杆】
 - **数据层**：llms.txt 规范（2,755 star）、ai.robots.txt 爬虫名单（4,328 star）均有社区维护。
 - **方法论事实**：12 个头部开源 tracker 中 9 个的「ChatGPT」数字来自 API 而非 chatgpt.com 且不标注（Unity Horizon 2026-12-23 代码核查）。
 
-**成立的空白（AnswerHound 的立足点）**：
+**成立的空白（VisibleHound 的立足点）**：
 
 1. **三合一闭环无人做**：审计、采样、日志三个圈子互不相交。没有开源项目把「爬虫实际抓了什么 → 就绪度 → 回答是否提及/引用 → 引荐流量」串成可归因链。
 2. **轻量自架与完整功能二选一**：完整的要 Postgres+worker/Supabase/付费抓取服务/自维护浏览器登录态；轻量的是 open-core 阉割版。单容器、无功能阉割、BYOK 的查无此物。
@@ -143,7 +143,7 @@ C. 卫生项【卫生——做不扣分，缺了只提示，不当杠杆】
 
 ## 八、版本路线图
 
-- **v0.1–v1.0 审计层（CLI 先行）**：域名审计（A/B/C 三组检查项 + 评分 + 修复清单），npm 包 `npx answerhound audit <域名>`，报告出 HTML/PDF（可选依赖本机 Chrome）/JSON/Markdown。验收标准：拿 404401.xyz、starngage.com、gzhaohong.com 三个自有站实测，检查项结论与已知事实（robots 规则、SSR 情况、爬虫拦截）逐项对得上。
+- **v0.1–v1.0 审计层（CLI 先行）**：域名审计（A/B/C 三组检查项 + 评分 + 修复清单），npm 包 `npx visiblehound audit <域名>`，报告出 HTML/PDF（可选依赖本机 Chrome）/JSON/Markdown。验收标准：拿 404401.xyz、starngage.com、gzhaohong.com 三个自有站实测，检查项结论与已知事实（robots 规则、SSR 情况、爬虫拦截）逐项对得上。
 - **v1.x Web 壳 + 日志层**：同一引擎装进 Docker 单容器（NestJS+Vue+MariaDB，Chromium+中文字体烤进镜像）；多站点、定时复检与变化告警、历史趋势、报告分享链接、PDF 白标；access log 导入 + Cloudflare API 通道、AI 爬虫分类与 IP 验真、引荐流量、审计-日志联动诊断。
 - **v2.x 采样层**：提示词集管理、Perplexity 先行、OpenAI/Gemini 跟进、原始回答落盘、成本护栏、竞品声量；中文引擎逐个核实 API 引用能力后接入。
 - **之后看反馈**：MCP 接口（让 Agent 查自家可见度）、GitHub Action 审计门禁、与 QuoteHound/CatalogHound 联动。
@@ -155,7 +155,7 @@ C. 卫生项【卫生——做不扣分，缺了只提示，不当杠杆】
 1. **采样非确定性**：同题多次回答引用不同，小样本结论噪声大。对策：标注样本量、支持重复采样、只报趋势不报伪精确小数；Evertune 每题 100 次采样的做法说明严谨采样成本不低，BYOK 下把选择权与成本透明交给用户。
 2. **API 政策与形态变动**：Perplexity Sonar 已于 2026-09-27 终止、迁移 Agent API（实例证明形态会变）；各家定价、引用返回格式都可能改。对策：引擎适配层隔离、每引擎独立开关、文档标注核实日期。
 3. **审计项实证强度参差**：GEO 研究本身在快速演进，今天的权重明天可能被推翻（普林斯顿论文 vs C-SEO Bench 的冲突即是例子）。对策：证据分级公开、权重可配、检查项模块化，社区可质疑可贡献。
-4. **开源竞品已占位**：Elmo 等采样工具成熟，geo-optimizer 审计成熟；AnswerHound 若只做单层必输。对策：坚持三合一交集与中文引擎，不在单层功能数上内卷。
+4. **开源竞品已占位**：Elmo 等采样工具成熟，geo-optimizer 审计成熟；VisibleHound 若只做单层必输。对策：坚持三合一交集与中文引擎，不在单层功能数上内卷。
 5. **抓取合规**：审计抓取目标站须限速、标识 UA、尊重 robots；采样只走官方 API。用户审计他人站点（竞品）的频率与深度需有护栏。
 6. **中文引擎 API 不确定性**：豆包/元宝等有无带引用的官方搜索 API 未核实，可能只能测提及或无法接入。对策：v2 逐项核实后再承诺，核实不了的引擎明确标注不支持，不走灰色抓取补位。
 7. **需求真实性**：geo-seo-claude 12.5k star 证明审计需求大，但自架平台形态的需求未经验证。对策：v1 审计层先行、小步发布，用真实使用反馈决定日志/采样投入。
@@ -172,4 +172,4 @@ C. 卫生项【卫生——做不扣分，缺了只提示，不当杠杆】
 
 ---
 
-*定版记录（2026-12-28）：项目名 AnswerHound（CiteHound 同赛道已被占用、GeoHound 为已有 GIS 扩展、AIHound 为 Netwrix 凭证扫描器，均弃用；AnswerHound 已核 npm/GitHub 无同名、answerhound.dev/.io 未注册、.com 已被注册）；形态先 CLI 后 Web、报告三格式。待拍板：中文引擎优先级。*
+*定版记录（2026-12-28）：项目名 VisibleHound（CiteHound 同赛道已被占用、GeoHound 为已有 GIS 扩展、AIHound 为 Netwrix 凭证扫描器，均弃用；VisibleHound 已核 npm/GitHub 无同名、visiblehound.dev/.io 未注册、.com 已被注册）；形态先 CLI 后 Web、报告三格式。待拍板：中文引擎优先级。*
