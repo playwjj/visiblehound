@@ -2,7 +2,7 @@
 
 Any change to weights, thresholds or checks that can move a score is listed under **Scoring**.
 
-## Unreleased
+## 0.4.0 (2026-12-29)
 
 - **New, experimental:** citation sampling through the official Perplexity Agent API, with your own key. Ask your own questions on demand, daily or weekly, and see how many answers mention or cite your site, always with the sample size and a 95% interval. Raw answers and their sources are kept. Tested against a simulated API; not yet verified with a real key.
 - Sampling has a monthly budget ($5 by default) that is booked before each call. It stops and alerts when the budget is reached.

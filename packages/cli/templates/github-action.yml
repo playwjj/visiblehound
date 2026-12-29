@@ -17,7 +17,7 @@ jobs:
         with:
           node-version: 22
       # Pin the version: scoring weights may change between releases.
-      - run: npx --yes https://github.com/playwjj/visiblehound/releases/download/v0.3.2/visiblehound-0.3.2.tgz audit example.com --min-score 70 --format html,json --out report/audit
+      - run: npx --yes https://github.com/playwjj/visiblehound/releases/download/v0.4.0/visiblehound-0.4.0.tgz audit example.com --min-score 70 --format html,json --out report/audit
       - uses: actions/upload-artifact@v4
         if: always()
         with:
