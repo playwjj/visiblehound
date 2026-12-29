@@ -7,11 +7,20 @@ interface Data {
   preferences: { lang: 'zh' | 'en'; brandName: string; brandLogo: string; retentionDays: number; autoUpdateLists: boolean };
   lists: { crawlers: { version: string; count: number; stale: boolean }; ipRanges: { fetchedAt: string | null; lists: number } }; smtp: boolean; logDir: boolean;
 }
+interface Engine { effort: 'fast' | 'low'; monthlyBudget: number; hasKey: boolean; spent: { usd: number; calls: number } }
 const data = ref<Data | null>(null);
+const engine = ref<Engine | null>(null);
+const key = ref('');
 const busy = ref(false);
 const pw = reactive({ current: '', password: '' });
 const logoInput = ref<HTMLInputElement>();
-const load = async () => { data.value = await api('GET', '/settings'); };
+const load = async () => { [data.value, engine.value] = await Promise.all([api<Data>('GET', '/settings'), api<Engine>('GET', '/engine')]); };
+const saveEngine = (clear = false) => attempt(async () => {
+  const { effort, monthlyBudget } = engine.value!;
+  await api('PUT', '/engine', { effort, monthlyBudget, ...((clear || key.value) && { key: clear ? '' : key.value }) });
+  key.value = '';
+  engine.value = await api<Engine>('GET', '/engine');
+}, t('已保存', 'Saved'));
 onMounted(() => attempt(load));
 const save = () => attempt(() => api('PUT', '/settings', data.value!.preferences), t('已保存', 'Saved'));
 async function refresh() {
@@ -48,6 +57,20 @@ const change = async () => { if (await attempt(() => api('POST', '/password', pw
         </div>
         <el-form-item :label="t('日志统计保留天数', 'Days to keep log statistics')"><el-input-number v-model="data.preferences.retentionDays" :min="30" :max="3650" /></el-form-item>
         <el-form-item><el-checkbox v-model="data.preferences.autoUpdateLists">{{ t('每天自动更新爬虫名单和官方 IP 段（只下载公开文件，不发送任何信息）', 'Update crawler lists and official IP ranges daily (downloads public files only, sends nothing)') }}</el-checkbox></el-form-item>
+        <el-button type="primary" native-type="submit">{{ t('保存', 'Save') }}</el-button>
+      </el-form>
+    </div>
+    <div v-if="engine" class="card">
+      <h2>{{ t('引用采样', 'Citation sampling') }}</h2>
+      <el-form label-position="top" @submit.prevent="saveEngine()">
+        <el-form-item label="Perplexity API key"><div class="row" style="width:100%"><el-input v-model="key" type="password" autocomplete="off" :placeholder="engine.hasKey ? t('已保存，留空则不变', 'Saved; leave empty to keep') : 'pplx-…'" style="max-width:420px" /><el-button v-if="engine.hasKey" link @click="saveEngine(true)">{{ t('移除', 'Remove') }}</el-button></div>
+          <p class="hint">{{ t('加密保存在你自己的数据库里。采样时只把问题发给 Perplexity 官方 API，费用计入你的 Perplexity 账户。', 'Stored encrypted in your own database. Sampling sends only your questions to the official Perplexity API and is billed to your Perplexity account.') }}</p></el-form-item>
+        <div class="grid2">
+          <el-form-item :label="t('每月预算（美元，全部站点合计）', 'Monthly budget (USD, all sites together)')"><el-input-number v-model="engine.monthlyBudget" :min="0" :max="10000" :step="1" :precision="2" />
+            <p class="hint">{{ t(`本月（UTC）已用约 $${engine.spent.usd.toFixed(3)}，${engine.spent.calls} 次。达到预算就停止并告警。按 API 返回的费用估算累计，以 Perplexity 账单为准；请在那边也设好限额。`, `About $${engine.spent.usd.toFixed(3)} used this month (UTC) in ${engine.spent.calls} calls. Sampling stops and alerts at the budget. Totals add up the cost estimates the API returns; the Perplexity bill is what counts, so set a limit there too.`) }}</p></el-form-item>
+          <el-form-item :label="t('回答深度', 'Effort')"><el-radio-group v-model="engine.effort"><el-radio-button value="fast">Fast</el-radio-button><el-radio-button value="low">Low</el-radio-button></el-radio-group>
+            <p class="hint">{{ t('Low 会多次搜索再回答；Fast 更便宜。切换后，前后数据不可直接比较。', 'Low searches several times before it answers; Fast is cheaper. Results before and after a change are not directly comparable.') }}</p></el-form-item>
+        </div>
         <el-button type="primary" native-type="submit">{{ t('保存', 'Save') }}</el-button>
       </el-form>
     </div>

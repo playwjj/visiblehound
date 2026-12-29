@@ -26,6 +26,18 @@ export interface Insights {
 }
 export interface LogSource { id: number; kind: 'upload' | 'watch' | 'cloudflare'; name: string; line_count: number; skipped: number; first_at: string | null; last_at: string | null; overlaps: string[] }
 
+export interface Rate { hits: number; n: number; low: number; high: number }
+export interface Sampling {
+  days: number; few: number; terms: string[]; brandTerms: string[]; schedule: 'off' | 'daily' | 'weekly'; repeats: number; nextAt: string | null;
+  engine: { name: string; ready: boolean; effort: string; monthlyBudget: number; spent: number; perCall: { usd: number; measured: boolean } };
+  summary: { mentioned: Rate; cited: Rate; foundOnly: number; unsearched: number; open: number };
+  prompts: { id: number; text: string; group: 'brand' | 'category' | 'compare'; enabled: boolean; branded: boolean; failed: number; mentioned: Rate; cited: Rate }[];
+  runs: { id: number; status: 'queued' | 'running' | 'stopping' | 'done' | 'failed'; origin: string; effort: string; stopped: 'budget' | 'user' | null; error: string | null; created_at: string; finished_at: string | null; planned: number; answers: number; mentioned: Rate; cited: Rate }[];
+  domains: { host: string; cited: number; found: number; own: boolean; rival: boolean }[];
+  versions: { model: string; effort: string; n: number }[];
+}
+export interface Sample { id: number; ok: boolean; answer: string; sources: { url: string; title: string; cited: boolean }[]; searched: boolean; mentioned: boolean; cited: boolean; model: string; effort: string; cost: number | null; error: string | null; created_at: string }
+
 export class ApiError extends Error {
   constructor(message: string, readonly status: number) { super(message); }
 }
@@ -35,6 +47,7 @@ const ZH: [RegExp, string][] = [
   [/^An audit is already running/, '该站点正在审计中'], [/^This file was already imported/, '这个文件已经导入过'], [/^No line could be read/, '没有一行属于本站或能被识别。支持 nginx/Apache combined、vhost_combined、JSON 行和 Cloudflare Logpush'],
   [/^The file is empty/, '文件是空的'], [/^The gzip file is damaged/, 'gzip 文件已损坏'], [/^Mount a log directory/, '请先挂载日志目录并设置 LOG_DIR'], [/^Save a webhook/, '请先保存 webhook 或邮箱'],
   [/^File is larger than (.*)/, '文件超过 $1'], [/^Configure a log file/, '请先配置日志文件或 Cloudflare'],
+  [/^Enter a Perplexity API key/, '请先在设置里填写 Perplexity API key'], [/^Add at least one question/, '请先添加并启用至少一个问题'], [/^Sampling is already running/, '该站点正在采样中'], [/^A site can have (\d+) questions/, '每个站点最多 $1 个问题'],
 ];
 export const say = (message: string) => {
   if (lang.value === 'zh') for (const [re, zh] of ZH) if (re.test(message)) return message.replace(new RegExp(`${re.source}.*`), zh);

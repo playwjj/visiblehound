@@ -8,7 +8,7 @@
 |---|---|---|---|
 | 1. AI-readability audit | Deterministic, no API cost | Can AI crawlers get in and read your site? | **Available (CLI, web)** |
 | 2. Log signals | Deterministic | Which AI crawlers came, and what traffic did AI send? | **Available (web)** |
-| 3. Citation sampling | Estimate, your own API key | How often do AI answers mention or cite you? | Planned, v2.x |
+| 3. Citation sampling | Estimate, your own API key | How often do AI answers mention or cite you? | **Experimental (web), Perplexity only** |
 
 > The readability score measures **readiness, not citation rate**. Real citation rates are a black box for the whole industry: nobody outside the AI vendors can see what users asked.
 
@@ -42,6 +42,18 @@ Open `http://localhost:8080`, enter the setup code and choose a password. MariaD
 - An origin log misses requests that a CDN answered or a WAF refused. Vendors without machine-readable ranges, such as Amazon and Meta, cannot be verified.
 - Visits from AI platforms are recognised by referrer. This is a minimum, since many AI apps send none.
 - The diagnosis compares robots.txt with real visits: allowed but absent, real crawlers refused, suspected WAF flag that can be ignored.
+
+### Citation sampling
+
+> **Experimental.** Built from the official Perplexity documentation and tested against a simulated API; not yet verified with a real key.
+
+Enter your own Perplexity API key in Settings, then add questions under Site → AI answers. VisibleHound asks each question several times and counts how many answers mention or cite you.
+
+- **An estimate, always shown with its sample size and a 95% interval.** API answers are not what people see in the Perplexity site or app.
+- Questions that name your brand are left out of the summary. "Cited" means the answer refers to your page; pages that were only found by the search are counted separately.
+- Every raw answer is stored and can be read.
+- **Budget:** $5 a month by default, for all sites together. An amount is booked before each call and corrected to the cost the API returns; sampling stops and alerts at the limit. These are the API's estimates, so set a limit in your Perplexity account too.
+- Sampling sends your questions to Perplexity and nothing else about you. The key is stored encrypted.
 
 Alert webhooks receive JSON: `{"text", "site", "target", "changes", "url"}`.
 
@@ -97,7 +109,7 @@ VisibleHound can imitate a crawler's user agent but not its IP address. A WAF th
 ## What it will not do
 
 1. Promise citation rates, or present the audit score as visibility.
-2. Scrape the ChatGPT or Perplexity web apps. Sampling will use official APIs only.
+2. Scrape the ChatGPT or Perplexity web apps. Sampling uses official APIs only.
 3. Sell folklore. Every check shows its evidence grade.
 4. Generate bulk content, seed brand mentions or invent statistics.
 5. Send telemetry. There is no hosted backend.

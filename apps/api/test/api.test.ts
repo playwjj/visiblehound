@@ -20,6 +20,7 @@ const { createDb, migrate, DB } = await import('../src/db.ts');
 const { Auth } = await import('../src/auth.ts');
 const { Ingest, splitLines } = await import('../src/ingest.ts');
 const { Settings } = await import('../src/settings.ts');
+const { Sampling } = await import('../src/sampling.ts');
 const { Worker } = await import('../src/worker.ts');
 const { compareReports } = await import('../src/alerts.ts');
 const { diagnose } = await import('../src/insights.ts');
@@ -290,6 +291,142 @@ describe('logs', () => {
     const text = d.findings.map((f: { level: string; message: { en: string } }) => `${f.level} ${f.message.en}`).join('\n');
     expect(text).toMatch(/warn Sensitive paths.*: \/\.aws\/credentials\. /);
     expect(text).toContain('Suspected scanning: 4 unverified requests under the name of Bytespider');
+  });
+});
+
+describe('citation sampling', () => {
+  let id = 0;
+  let api: Server;
+  let cost = 0.002;
+  let answer: (q: string, n: number) => { status?: number; body?: unknown; headers?: Record<string, string>; wait?: number } = () => ({});
+  const seen: { key: string; body: { input: string; effort: string; store: boolean } }[] = [];
+  const KEY = 'pplx-test-0123456789';
+  const good = (text: string) => ({ status: 'completed', model: 'm', effort: 'low@1', output: [
+    { type: 'search_results', results: [{ id: 1, url: 'https://shop.example/a', title: 'S' }, { id: 2, url: 'https://rival.example/', title: 'R' }] },
+    { type: 'message', content: [{ type: 'output_text', text }] }], usage: { cost: { total_cost: cost } } });
+  const read = async () => (await call('GET', `/api/sites/${id}/sampling`)).body;
+  const engine = (monthlyBudget: number, key?: string) => call('PUT', '/api/engine', { effort: 'low', monthlyBudget, ...(key !== undefined && { key }) });
+  const run = async () => { const r = await call('POST', `/api/sites/${id}/sampling/run`); await drain(); return r; };
+  const spent = async () => (await call('GET', '/api/engine')).body.spent;
+  const clean = async () => { await db().deleteFrom('sample_runs').execute(); await db().deleteFrom('engine_spend').execute(); seen.length = 0; cost = 0.002; };
+
+  beforeAll(async () => {
+    api = createServer((req, res) => {
+      let s = '';
+      req.on('data', (c) => { s += c; });
+      req.on('end', () => {
+        const body = JSON.parse(s);
+        seen.push({ key: String(req.headers.authorization), body });
+        const a = answer(body.input, seen.length);
+        setTimeout(() => { res.writeHead(a.status ?? 200, a.headers); res.end(JSON.stringify(a.body ?? good('We like Shop One[1]. Rival is fine.'))); }, a.wait ?? 0);
+      });
+    });
+    await new Promise<void>((r) => api.listen(0, '127.0.0.1', r));
+    app.get(Sampling).endpoint = `http://127.0.0.1:${(api.address() as AddressInfo).port}/`;
+    id = (await call('POST', '/api/sites', { name: 'Shop One', url: 'https://www.shop.example', competitors: ['rival.example'], schedule: 'off' })).body.id;
+    await db().deleteFrom('jobs').execute();
+  });
+  afterAll(() => { api?.close(); });
+
+  it('needs a key and questions, and never returns the key', async () => {
+    expect((await call('POST', `/api/sites/${id}/sampling/run`)).body.error).toContain('API key');
+    expect((await engine(5, 'bad key\r\nX: y')).status).toBe(400);
+    expect((await engine(5, KEY)).status).toBe(204);
+    expect((await engine(5)).status).toBe(204); // keeps the stored key
+    const all = JSON.stringify([(await call('GET', '/api/engine')).body, await read(), (await call('GET', '/api/settings')).body, await db().selectFrom('settings').selectAll().execute()]);
+    expect(all).toContain('"hasKey":true');
+    expect(all).not.toContain(KEY);
+    expect((await call('POST', `/api/sites/${id}/sampling/run`)).body.error).toContain('question');
+    expect((await call('POST', `/api/sites/${id}/prompts`, { group: 'category', texts: ['best shops?', 'best shops?', 'cheap shops?'] })).body).toEqual({ added: 2 });
+    expect((await call('POST', `/api/sites/${id}/prompts`, { group: 'category', texts: ['is Shop One good?'] })).body).toEqual({ added: 1 });
+  });
+  it('stores answers, leaves branded questions out of the headline and books the real cost', async () => {
+    answer = (q) => ({ body: good(q.startsWith('cheap') ? 'Rival[2] only.' : 'We like Shop One[1].') });
+    expect((await run()).status).toBe(201);
+    expect(seen).toHaveLength(9);
+    expect(seen[0]).toMatchObject({ key: `Bearer ${KEY}`, body: { effort: 'low', store: false } });
+    const r = await read();
+    expect(r.summary).toMatchObject({ mentioned: { hits: 3, n: 6 }, cited: { hits: 3, n: 6 }, foundOnly: 3, unsearched: 0 });
+    expect(r.prompts.map((p: { branded: boolean }) => p.branded)).toEqual([false, false, true]);
+    expect(r.runs[0]).toMatchObject({ status: 'done', planned: 9, answers: 9, stopped: null });
+    expect(r.domains).toEqual([{ host: 'shop.example', cited: 3, found: 6, own: true, rival: false }, { host: 'rival.example', cited: 3, found: 6, own: false, rival: true }]);
+    expect((await spent()).usd).toBeCloseTo(0.018, 6);
+    expect(r.engine.perCall).toEqual({ usd: 0.002, measured: true });
+    expect((await call('GET', `/api/prompts/${r.prompts[0].id}/samples`)).body[0]).toMatchObject({ answer: 'We like Shop One[1].', mentioned: true, cited: true });
+  });
+  it('judges stored answers again when the brand names change', async () => {
+    const save = (brandTerms: string[]) => call('PUT', `/api/sites/${id}/sampling`, { brandTerms, schedule: 'off', repeats: 3 });
+    expect((await save(['Rival'])).status).toBe(204);
+    expect((await read()).summary.mentioned.hits).toBe(3);
+    expect((await read()).prompts[1].mentioned.hits).toBe(3);
+    await save(['Shop One']);
+    expect((await read()).prompts[1].mentioned.hits).toBe(0);
+  });
+  it('stops before the budget is passed, even with parallel calls, and says so once', async () => {
+    await clean();
+    await call('PUT', `/api/sites/${id}`, { name: 'Shop One', url: 'https://www.shop.example', competitors: ['rival.example'], schedule: 'off', webhook: `${targetUrl}hook` });
+    cost = 0.03;
+    await engine(0.1);
+    hooks.length = 0;
+    await run();
+    expect(seen).toHaveLength(3);
+    expect((await spent()).usd).toBeLessThanOrEqual(0.1);
+    expect((await read()).runs[0]).toMatchObject({ status: 'done', stopped: 'budget', answers: 3 });
+    await run();
+    expect(seen).toHaveLength(3);
+    expect(hooks).toHaveLength(1);
+    expect(hooks[0]!.text).toContain('monthly budget');
+    // Deleting the evidence does not reopen the budget.
+    await db().deleteFrom('sample_runs').execute();
+    expect((await spent()).usd).toBeCloseTo(0.09, 6);
+  });
+  it('gives up at once on a refused key, without charging for it', async () => {
+    await clean();
+    await engine(5);
+    answer = () => ({ status: 401, body: { error: { message: 'Invalid API key' } } });
+    await run();
+    expect((await read()).runs[0]).toMatchObject({ status: 'failed', error: 'Perplexity API: HTTP 401 Invalid API key' });
+    expect(seen.length).toBeLessThanOrEqual(3);
+    expect((await spent()).usd).toBe(0);
+    expect(await db().selectFrom('jobs').selectAll().execute()).toEqual([]);
+  });
+  it('waits when rate limited, and continues an interrupted run without paying twice', async () => {
+    await clean();
+    answer = (_, n) => (n === 1 ? { status: 429, headers: { 'retry-after': '1' }, body: {} } : n === 6 ? { status: 500, body: {} } : {});
+    await run();
+    const broken = (await read()).runs[0];
+    expect(broken).toMatchObject({ status: 'running', error: 'Perplexity API: HTTP 500' });
+    expect(broken.answers).toBeGreaterThan(0);
+    expect(broken.answers).toBeLessThan(9);
+    const before = seen.length;
+    await db().updateTable('jobs').set({ run_at: new Date(Date.now() - 1000) }).execute();
+    await drain();
+    expect(seen.length - before).toBe(9 - broken.answers);
+    expect((await read()).runs[0]).toMatchObject({ status: 'done', answers: 9, error: null });
+    // Eight thousandths for the answers, plus the booking for the call that may have been billed.
+    expect((await spent()).usd).toBeCloseTo(9 * 0.002 + 0.03, 6);
+  });
+  it('can be stopped, and runs on schedule', async () => {
+    await clean();
+    answer = () => ({ wait: 150 });
+    await call('POST', `/api/sites/${id}/sampling/run`);
+    expect((await call('POST', `/api/sites/${id}/sampling/run`)).status).toBe(409);
+    const going = drain();
+    await new Promise((r) => setTimeout(r, 100));
+    await call('POST', `/api/sites/${id}/sampling/stop`);
+    await going;
+    expect((await read()).runs[0]).toMatchObject({ status: 'done', stopped: 'user' });
+    expect(seen.length).toBeLessThan(9);
+    answer = () => ({});
+    await call('PUT', `/api/sites/${id}/sampling`, { brandTerms: ['Shop One'], schedule: 'weekly', repeats: 1 });
+    const w = app.get(Worker);
+    await w.schedule();
+    await w.schedule();
+    await drain();
+    const r = await read();
+    expect(r.runs).toHaveLength(2);
+    expect(r.runs[0]).toMatchObject({ origin: 'schedule', answers: 3 });
+    expect(Date.parse(r.nextAt)).toBeGreaterThan(Date.now() + 6 * 86_400_000);
   });
 });
 

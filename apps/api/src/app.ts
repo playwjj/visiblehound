@@ -12,6 +12,7 @@ import { env } from './env.ts';
 import { ErrorFilter } from './http.ts';
 import { Ingest } from './ingest.ts';
 import { Insights } from './insights.ts';
+import { Sampling, SamplingController } from './sampling.ts';
 import { Settings } from './settings.ts';
 import { SettingsController, SitesController } from './sites.ts';
 import { Worker } from './worker.ts';
@@ -40,9 +41,9 @@ class PublicController {
 
 export async function createApp(db = createDb(env.databaseUrl)): Promise<NestExpressApplication> {
   @Module({
-    controllers: [PublicController, AuthController, SitesController, AuditsController, SettingsController],
+    controllers: [PublicController, AuthController, SitesController, AuditsController, SamplingController, SettingsController],
     providers: [
-      { provide: DB, useValue: db }, Reflector, Settings, Auth, Alerts, Audits, Ingest, Insights, Worker,
+      { provide: DB, useValue: db }, Reflector, Settings, Auth, Alerts, Audits, Ingest, Insights, Sampling, Worker,
       { provide: APP_GUARD, useClass: AuthGuard },
     ],
   })

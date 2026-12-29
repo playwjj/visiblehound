@@ -5,6 +5,7 @@ import { useRoute, useRouter } from 'vue-router';
 import { api, attempt, type AuditRow, type Site } from '../api.ts';
 import AuditPanel from '../components/AuditPanel.vue';
 import LogPanel from '../components/LogPanel.vue';
+import SamplePanel from '../components/SamplePanel.vue';
 import SiteForm from '../components/SiteForm.vue';
 import { t, time } from '../i18n.ts';
 
@@ -26,7 +27,7 @@ onMounted(() => {
 onBeforeUnmount(() => clearInterval(timer));
 const run = () => attempt(async () => { await api('POST', `/sites/${id}/audits`); await load(); });
 async function remove() {
-  if (await ElMessageBox.confirm(t('删除这个站点，以及它的全部审计和日志统计？此操作无法撤销。', 'Delete this site with all its audits and log statistics? This cannot be undone.'), { type: 'warning' }).catch(() => null)) await attempt(async () => { await api('DELETE', `/sites/${id}`); await router.push('/'); });
+  if (await ElMessageBox.confirm(t('删除这个站点，以及它的全部审计、日志统计和采样回答？此操作无法撤销。', 'Delete this site with all its audits, log statistics and sampled answers? This cannot be undone.'), { type: 'warning' }).catch(() => null)) await attempt(async () => { await api('DELETE', `/sites/${id}`); await router.push('/'); });
 }
 </script>
 
@@ -43,6 +44,7 @@ async function remove() {
         <div v-else class="card muted">{{ busy ? t('正在抓取并分析页面，通常需要几十秒。', 'Fetching and analysing pages; this usually takes under a minute.') : t('还没有完成的审计。', 'No finished audit yet.') }}</div>
       </el-tab-pane>
       <el-tab-pane name="logs" :label="t('日志', 'Logs')" lazy><LogPanel :site="site" @changed="load" /></el-tab-pane>
+      <el-tab-pane name="answers" :label="t('AI 回答', 'AI answers')" lazy><SamplePanel :site-id="id" /></el-tab-pane>
       <el-tab-pane name="settings" :label="t('站点设置', 'Site settings')" lazy>
         <div class="card"><SiteForm :site="site" @saved="load" /></div>
         <el-button type="danger" plain @click="remove">{{ t('删除站点', 'Delete site') }}</el-button>

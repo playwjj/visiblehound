@@ -80,7 +80,7 @@ C. 卫生项【卫生——做不扣分，缺了只提示，不当杠杆】
 
 ### 3.3 v3：引用采样层（BYOK，标注估算）
 
-- 引擎接入（官方 API only）：Perplexity 优先（Agent API 返回编号引用 + search_results 来源列表；web_search 工具费 $2.50/千次、Fast $1.00/千次，另加模型 token 费）；OpenAI Responses API web_search（$10/千次调用 + token，返回 url_citation；明说 API 回答 ≠ ChatGPT 产品回答）；Gemini grounding（返回 groundingChunks 来源；Gemini 3 付费档每月 5,000 次免费搜索请求，超出 $14/千次）。中文引擎按 API 可用性逐个评估（DeepSeek、通义、Kimi、豆包等有无带引用的搜索 API，逐项核实后接入；无官方引用返回的只测提及并标注）。
+- 引擎接入（官方 API only）：Perplexity 优先（Agent API 的引用是正文里的 `[1]` / `[web:1]` 标记，对应 search_results 的 id，2026-12-29 核实；web_search 工具费 $2.50/千次、Fast $1.00/千次，另加模型 token 费）；OpenAI Responses API web_search（$10/千次调用 + token，返回 url_citation；明说 API 回答 ≠ ChatGPT 产品回答）；Gemini grounding（返回 groundingChunks 来源；Gemini 3 付费档每月 5,000 次免费搜索请求，超出 $14/千次）。中文引擎按 API 可用性逐个评估（DeepSeek、通义、Kimi、豆包等有无带引用的搜索 API，逐项核实后接入；无官方引用返回的只测提及并标注）。
 - 提示词集管理：品牌词 / 行业词 / 竞品对比词分组，意图标签；可从站点内容半自动生成候选提示词，用户确认后启用。提示词集设计是采样质量的关键，提供模板与分组建议（如品牌词约两成、意图配比参考商业工具做法）。
 - 采样执行：定时任务（每日/每周），每提示词每引擎可配重复次数；原始回答全文落盘可审计；结果报提及率、引用率、引用 URL、竞品声量，**永远附样本量**，小样本时标注置信度低；提及率/引用率给置信区间、不给点估计（后置记一笔，与「口径透明」招牌配套——小样本的点估计是伪精确）。
 - 成本护栏：每引擎月度预算上限、超限停采告警；采样前预估费用。

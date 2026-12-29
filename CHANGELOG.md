@@ -2,6 +2,16 @@
 
 Any change to weights, thresholds or checks that can move a score is listed under **Scoring**.
 
+## Unreleased
+
+- **New, experimental:** citation sampling through the official Perplexity Agent API, with your own key. Ask your own questions on demand, daily or weekly, and see how many answers mention or cite your site, always with the sample size and a 95% interval. Raw answers and their sources are kept. Tested against a simulated API; not yet verified with a real key.
+- Sampling has a monthly budget ($5 by default) that is booked before each call. It stops and alerts when the budget is reached.
+- The database is upgraded on the first start. Back it up first if you may want to go back to 0.3.x.
+
+**Scoring**
+
+- No change.
+
 ## 0.3.2 (2026-12-29)
 
 - Log statistics now count `Baiduspider-render` as Baiduspider. Before, most Baidu visits could be missing.

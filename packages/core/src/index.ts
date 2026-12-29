@@ -9,6 +9,7 @@ export * from './ipranges.ts';
 export * from './logs.ts';
 export { sameSite } from './page.ts';
 export * from './report/html.ts';
+export * from './sampling.ts';
 export * from './report/markdown.ts';
 export { actions } from './report/common.ts';
 export * from './types.ts';

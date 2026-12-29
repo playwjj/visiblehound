@@ -1,5 +1,5 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { Fetcher, type AuditReport, type Lang } from '@visiblehound/core';
+import { Fetcher, type AuditReport, type L, type Lang } from '@visiblehound/core';
 import type { Selectable } from 'kysely';
 import nodemailer from 'nodemailer';
 import type { SitesTable } from './db.ts';
@@ -35,10 +35,10 @@ export class Alerts {
   constructor(@Inject(Settings) private readonly settings: Settings) {}
 
   /** Returns delivery errors; an alert that cannot be sent must not fail the audit. */
-  async send(site: Site, changes: string[], path: string): Promise<string[]> {
+  async send(site: Site, changes: string[], path: string, about?: L): Promise<string[]> {
     const { lang } = await this.settings.preferences();
     const url = `${env.appUrl}${path}`;
-    const subject = lang === 'zh' ? `${site.name} 的 AI 可读性有变化` : `AI readability changed for ${site.name}`;
+    const subject = about ? about[lang] : lang === 'zh' ? `${site.name} 的 AI 可读性有变化` : `AI readability changed for ${site.name}`;
     const text = [subject, ...changes.map((c) => `- ${c}`), url].join('\n');
     const errors: string[] = [];
     const webhook = unseal(site.webhook_sealed, `webhook:${site.id}`);

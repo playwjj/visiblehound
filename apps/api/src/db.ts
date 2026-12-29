@@ -31,6 +31,11 @@ export interface SitesTable {
   cf_error: Later<string>;
   /** Set when the plan hides the referring host. */
   cf_no_referrals: Flag;
+  /** JSON array of names that count as a mention, besides the domain. */
+  brand_terms: Later<string>;
+  sample_schedule: ColumnType<Schedule, Schedule | undefined, Schedule>;
+  sample_repeats: ColumnType<number, number | undefined, number>;
+  sample_next_at: Later<Date>;
   created_at: Created;
 }
 export interface AuditsTable {
@@ -53,9 +58,10 @@ export interface AuditsTable {
 }
 export interface JobsTable {
   id: Generated<number>;
-  kind: 'audit' | 'logs' | 'cloudflare';
+  kind: 'audit' | 'logs' | 'cloudflare' | 'sample';
   site_id: number;
   audit_id: Later<number>;
+  run_id: Later<number>;
   run_at: Date;
   attempts: Generated<number>;
   locked_until: Later<Date>;
@@ -81,6 +87,44 @@ export interface ReferralHitsTable { source_id: number; site_id: number; channel
 /** Days a source covers, so "no visits" can be told apart from "no data". */
 export interface LogDaysTable { source_id: number; site_id: number; channel: Channel; day: string; requests: number; truncated: Flag }
 
+export interface PromptsTable { id: Generated<number>; site_id: number; text: string; grp: 'brand' | 'category' | 'compare'; enabled: ColumnType<number, number | undefined, number>; created_at: Created }
+export interface SampleRunsTable {
+  id: Generated<number>;
+  site_id: number;
+  status: 'queued' | 'running' | 'stopping' | 'done' | 'failed';
+  origin: 'manual' | 'schedule';
+  engine: 'perplexity';
+  effort: string;
+  /** JSON array of prompt ids, fixed when the run starts. */
+  plan: string;
+  repeats: number;
+  /** Why the run ended early. */
+  stopped: Later<'budget' | 'user'>;
+  error: Later<string>;
+  created_at: Created;
+  finished_at: Later<Date>;
+}
+export interface SamplesTable {
+  id: Generated<number>;
+  run_id: number;
+  site_id: number;
+  prompt_id: number;
+  ok: number;
+  answer: string;
+  /** JSON array of Source. */
+  sources: string;
+  searched: number;
+  mentioned: number;
+  cited: number;
+  model: string;
+  effort: string;
+  cost: Later<string>;
+  error: Later<string>;
+  created_at: Created;
+}
+/** Kept apart from samples, so deleting a site or question cannot reopen the budget. */
+export interface EngineSpendTable { engine: string; month: string; usd: string | number; calls: number }
+
 export interface Database {
   settings: { name: string; value: string };
   sessions: { token_hash: string; expires_at: Date };
@@ -91,6 +135,10 @@ export interface Database {
   crawler_hits: CrawlerHitsTable;
   referral_hits: ReferralHitsTable;
   log_days: LogDaysTable;
+  prompts: PromptsTable;
+  sample_runs: SampleRunsTable;
+  samples: SamplesTable;
+  engine_spend: EngineSpendTable;
 }
 export type Db = Kysely<Database>;
 export const DB = Symbol('DB');
@@ -148,6 +196,31 @@ const migrations: Record<string, Migration> = {
           truncated TINYINT(1) NOT NULL DEFAULT 0, PRIMARY KEY (source_id, day), KEY (site_id, channel, day), FOREIGN KEY (source_id) REFERENCES log_sources (id) ON DELETE CASCADE)`,
       ];
       for (const t of tables) await sql.raw(`${t} ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin`).execute(db);
+    },
+  },
+  '002_sampling': {
+    async up(db: Kysely<unknown>) {
+      // DDL commits at once in MariaDB, so every step can be repeated after an interruption.
+      const steps = [
+        `ALTER TABLE sites ADD COLUMN IF NOT EXISTS brand_terms TEXT NULL, ADD COLUMN IF NOT EXISTS sample_schedule ENUM('off','daily','weekly') NOT NULL DEFAULT 'off',
+          ADD COLUMN IF NOT EXISTS sample_repeats TINYINT UNSIGNED NOT NULL DEFAULT 3, ADD COLUMN IF NOT EXISTS sample_next_at DATETIME NULL, ADD KEY IF NOT EXISTS sample_next_at (sample_next_at)`,
+        `CREATE TABLE IF NOT EXISTS prompts (
+          id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY, site_id INT UNSIGNED NOT NULL, text VARCHAR(500) NOT NULL, grp ENUM('brand','category','compare') NOT NULL, enabled TINYINT(1) NOT NULL DEFAULT 1,
+          created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, KEY (site_id), FOREIGN KEY (site_id) REFERENCES sites (id) ON DELETE CASCADE)`,
+        `CREATE TABLE IF NOT EXISTS sample_runs (
+          id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY, site_id INT UNSIGNED NOT NULL, status ENUM('queued','running','stopping','done','failed') NOT NULL, origin ENUM('manual','schedule') NOT NULL,
+          engine VARCHAR(20) NOT NULL, effort VARCHAR(20) NOT NULL, plan TEXT NOT NULL, repeats TINYINT UNSIGNED NOT NULL, stopped ENUM('budget','user') NULL, error TEXT NULL,
+          created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, finished_at DATETIME NULL, KEY (site_id, id), FOREIGN KEY (site_id) REFERENCES sites (id) ON DELETE CASCADE)`,
+        `CREATE TABLE IF NOT EXISTS samples (
+          id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY, run_id INT UNSIGNED NOT NULL, site_id INT UNSIGNED NOT NULL, prompt_id INT UNSIGNED NOT NULL, ok TINYINT(1) NOT NULL, answer MEDIUMTEXT NOT NULL,
+          sources MEDIUMTEXT NOT NULL, searched TINYINT(1) NOT NULL, mentioned TINYINT(1) NOT NULL, cited TINYINT(1) NOT NULL, model VARCHAR(80) NOT NULL, effort VARCHAR(40) NOT NULL,
+          cost DECIMAL(12,6) NULL, error TEXT NULL, created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, KEY (site_id, created_at), KEY (prompt_id, id), KEY (run_id),
+          FOREIGN KEY (run_id) REFERENCES sample_runs (id) ON DELETE CASCADE, FOREIGN KEY (site_id) REFERENCES sites (id) ON DELETE CASCADE, FOREIGN KEY (prompt_id) REFERENCES prompts (id) ON DELETE CASCADE)`,
+        `CREATE TABLE IF NOT EXISTS engine_spend (engine VARCHAR(20) NOT NULL, month CHAR(7) NOT NULL, usd DECIMAL(14,6) NOT NULL, calls INT UNSIGNED NOT NULL, PRIMARY KEY (engine, month))`,
+        `ALTER TABLE jobs MODIFY kind ENUM('audit','logs','cloudflare','sample') NOT NULL, ADD COLUMN IF NOT EXISTS run_id INT UNSIGNED NULL`,
+        `ALTER TABLE jobs ADD FOREIGN KEY IF NOT EXISTS jobs_run (run_id) REFERENCES sample_runs (id) ON DELETE CASCADE`,
+      ];
+      for (const s of steps) await sql.raw(s.startsWith('CREATE') ? `${s} ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin` : s).execute(db);
     },
   },
 };
