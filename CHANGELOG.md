@@ -2,7 +2,19 @@
 
 Any change to weights, thresholds or checks that can move a score is listed under **Scoring**.
 
-## 0.1.0 (unreleased)
+## 0.2.0 (unreleased)
+
+- Web app in one Docker image: several sites, scheduled audits, alerts by webhook and email, score history, share links, white-label reports.
+- Log signals: AI crawler visits and AI referrals from uploaded logs, a mounted log directory or Cloudflare analytics (not yet verified against a real account). Crawler addresses are checked against published ranges. No raw lines or addresses are stored.
+- Diagnosis that compares robots.txt and audit findings with real visits.
+- More crawlers in the informational list, including Chinese vendors.
+- `--deep` is now labelled experimental: it has not been verified against the real API.
+
+**Scoring**
+
+- No change.
+
+## 0.1.0
 
 - First version of the AI-readability audit: engine and CLI.
 - Reports in HTML, PDF, JSON and Markdown, in Chinese and English, with competitor comparison.

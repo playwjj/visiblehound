@@ -127,7 +127,16 @@ export class Fetcher {
   }
 
   /** Never throws: failures come back as status 0 with `error` set. */
-  async get(input: string, userAgent = USER_AGENT): Promise<FetchResult> {
+  get(input: string, userAgent = USER_AGENT): Promise<FetchResult> {
+    return this.fetch(input, { 'user-agent': userAgent });
+  }
+
+  /** JSON POST under the same address policy. Redirects are not followed, so headers cannot leak to another host. */
+  post(input: string, body: unknown, headers: Record<string, string> = {}): Promise<FetchResult> {
+    return this.fetch(input, { 'user-agent': USER_AGENT, 'content-type': 'application/json', ...headers }, JSON.stringify(body));
+  }
+
+  private async fetch(input: string, headers: Record<string, string>, body?: string): Promise<FetchResult> {
     const result: FetchResult = {
       url: input, finalUrl: input, status: 0, headers: {}, body: Buffer.alloc(0), text: '', redirects: [], ttfbMs: 0, truncated: false,
     };
@@ -136,14 +145,14 @@ export class Fetcher {
       for (;;) {
         assertUrlAllowed(url, this.policy);
         await this.throttle(url.host);
-        const hop = await this.hop(url, userAgent).catch(async (e: NodeJS.ErrnoException) => {
+        const hop = await this.hop(url, headers, body).catch(async (e: NodeJS.ErrnoException) => {
           // One retry for dropped connections and handshakes; timeouts and refused addresses are final.
-          if (!TRANSIENT.has(e.code ?? '')) throw e;
+          if (body !== undefined || !TRANSIENT.has(e.code ?? '')) throw e;
           await this.throttle(url.host);
-          return this.hop(url, userAgent);
+          return this.hop(url, headers);
         });
         const location = hop.headers.location;
-        if (hop.status >= 300 && hop.status < 400 && location) {
+        if (hop.status >= 300 && hop.status < 400 && location && body === undefined) {
           result.redirects.push({ url: url.href, status: hop.status });
           if (result.redirects.length > this.policy.maxRedirects) throw new Error(`More than ${this.policy.maxRedirects} redirects`);
           url = new URL(location, url);
@@ -157,7 +166,7 @@ export class Fetcher {
     }
   }
 
-  private hop(url: URL, userAgent: string): Promise<Hop> {
+  private hop(url: URL, headers: Record<string, string>, body?: string): Promise<Hop> {
     const { timeoutMs, maxBytes } = this.policy;
     const secure = url.protocol === 'https:';
     return new Promise((resolve, reject) => {
@@ -165,13 +174,15 @@ export class Fetcher {
       const signal = AbortSignal.timeout(timeoutMs); // whole-hop deadline, so a drip-feed cannot hold us
       const fail = (e: Error) => reject(signal.aborted ? new Error(`Timed out after ${timeoutMs} ms`) : e);
       const req = (secure ? https : http).request(url, {
+        method: body === undefined ? 'GET' : 'POST',
         agent: secure ? this.agents.https : this.agents.http,
         lookup: this.lookup,
         signal,
         headers: {
-          'user-agent': userAgent,
           accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,text/plain;q=0.8,*/*;q=0.5',
           'accept-encoding': 'gzip, br, deflate',
+          ...headers,
+          ...(body !== undefined && { 'content-length': String(Buffer.byteLength(body)) }),
         },
       }, (res) => {
         const ttfbMs = Math.round(performance.now() - started);
@@ -205,7 +216,7 @@ export class Fetcher {
         });
       });
       req.on('error', fail);
-      req.end();
+      req.end(body);
     });
   }
 }

@@ -1,0 +1,43 @@
+services:
+  mariadb:
+    image: mariadb:11.4
+    restart: unless-stopped
+    environment:
+      MARIADB_DATABASE: visiblehound
+      MARIADB_USER: visiblehound
+      MARIADB_PASSWORD: ${DB_PASSWORD:-change-me}
+      MARIADB_RANDOM_ROOT_PASSWORD: "1"
+    volumes:
+      - mariadb-data:/var/lib/mysql   # no published port: only the app can reach it
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  visiblehound:
+    image: passport888/visiblehound:latest
+    build: .
+    restart: unless-stopped
+    depends_on:
+      mariadb:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: mysql://visiblehound:${DB_PASSWORD:-change-me}@mariadb:3306/visiblehound
+      APP_URL: ${APP_URL:-http://localhost:8080}
+      LOG_DIR: /logs
+      SECRET_KEY: ${SECRET_KEY:-}
+      SMTP_URL: ${SMTP_URL:-}
+      MAIL_FROM: ${MAIL_FROM:-}
+      UPLOAD_LIMIT_MB: ${UPLOAD_LIMIT_MB:-512}
+      ALLOW_PRIVATE_TARGETS: ${ALLOW_PRIVATE_TARGETS:-}
+      ALLOW_FAKE_IP: ${ALLOW_FAKE_IP:-}
+    ports:
+      - "${HTTP_PORT:-8080}:8080"
+    volumes:
+      - visiblehound-data:/data
+      - ${LOG_PATH:-./logs}:/logs:ro
+
+volumes:
+  mariadb-data:
+  visiblehound-data:

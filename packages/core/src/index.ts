@@ -1,9 +1,14 @@
 export * from './audit.ts';
 export { DEFAULT_WEIGHTS } from './checks.ts';
+export * from './cloudflare.ts';
 export * from './crawlers.ts';
 export { createDeepJudge, DEFAULT_DEEP_MODEL } from './deep.ts';
 export * from './fetcher.ts';
 export * from './fix.ts';
+export * from './ipranges.ts';
+export * from './logs.ts';
+export * from './pdf.ts';
+export { sameSite } from './page.ts';
 export * from './report/html.ts';
 export * from './report/markdown.ts';
 export { actions } from './report/common.ts';

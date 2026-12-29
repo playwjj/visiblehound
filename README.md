@@ -6,13 +6,46 @@
 
 | Layer | Nature | Question | Status |
 |---|---|---|---|
-| 1. AI-readability audit | Deterministic, no API cost | Can AI crawlers get in and read your site? | **Available (CLI)** |
-| 2. Log signals | Deterministic | Which AI crawlers came, and what traffic did AI send? | Planned, v1.x |
+| 1. AI-readability audit | Deterministic, no API cost | Can AI crawlers get in and read your site? | **Available (CLI, web)** |
+| 2. Log signals | Deterministic | Which AI crawlers came, and what traffic did AI send? | **Available (web)** |
 | 3. Citation sampling | Estimate, your own API key | How often do AI answers mention or cite you? | Planned, v2.x |
 
 > The readability score measures **readiness, not citation rate**. Real citation rates are a black box for the whole industry: nobody outside the AI vendors can see what users asked.
 
-## Quick start
+## Web app (Docker)
+
+Several sites, scheduled audits with change alerts, score history, log analysis, share links and white-label reports. Needs Docker Compose. The image is not published yet, so build from source:
+
+```bash
+cp .env.example .env    # change DB_PASSWORD before the first start
+docker compose up -d --build
+docker compose logs visiblehound   # shows the setup code
+```
+
+Open `http://localhost:8080`, enter the setup code and choose a password. The image includes Chromium and a Chinese font. MariaDB runs in the same compose file and publishes no port.
+
+- **Exposing it:** put it behind an HTTPS reverse proxy and set `APP_URL` to the https address.
+- **Lost password:** `docker compose exec visiblehound node dist/main.js reset-password`.
+- **Backups:** save both volumes. `/data/secret.key` decrypts stored tokens and webhooks; without it you must enter them again.
+- Private addresses are refused as audit targets unless `ALLOW_PRIVATE_TARGETS=1`.
+
+### Log signals
+
+| Source | How | Notes |
+|---|---|---|
+| Upload | Site → Logs → Upload | nginx/Apache combined, vhost_combined, JSON lines, Cloudflare Logpush, optionally `.gz` |
+| Mounted directory | Point `LOG_PATH` at your logs, enter `access.log*` in the site | Read every 15 minutes, follows rotation; files must be readable by uid 1000 |
+| Cloudflare | Zone ID and an Analytics Read token | Synced every 6 hours. **Not yet verified against a real account** |
+
+- **Raw lines and IP addresses are never stored**, only daily counts. Addresses are compared with the vendors' published ranges during import and then dropped.
+- **Access logs and Cloudflare are shown separately and never added**, because they overlap. Cloudflare figures are sampled estimates: zero does not mean no visits. Its Free plan has no referrer data.
+- An origin log misses requests that a CDN answered or a WAF refused. Vendors without machine-readable ranges, such as Amazon and Meta, cannot be verified.
+- Visits from AI platforms are recognised by referrer. This is a minimum, since many AI apps send none.
+- The diagnosis compares robots.txt with real visits: allowed but absent, real crawlers refused, suspected WAF flag that can be ignored.
+
+Alert webhooks receive JSON: `{"text", "site", "target", "changes", "url"}`.
+
+## Command line
 
 Needs Node.js 22 or newer. The npm package is not published yet, so build from source:
 
@@ -48,6 +81,8 @@ Weights can be changed with `--weights`. See the [calibration results](docs/cali
 
 ### Two tiers for group B
 
+> `--deep` is **experimental**. It has not been verified against the real API and is only in the CLI.
+
 The default tier uses measurable proxies such as paragraph length and number density. `--deep` asks Claude to judge headings, self-containment and facts on up to 5 pages instead. Scores from the two tiers are not comparable, and reports always name the tier.
 
 `--deep` is the only feature that sends page text to a third party (the Anthropic API), and it is billed to your account. The default model, `claude-opus-5-6`, requires 30-day data retention; choose another with `--model`.
@@ -75,11 +110,12 @@ It obeys robots.txt (including Crawl-delay) under the `VisibleHound` agent, star
 ## Development
 
 ```bash
+docker run -d --name visiblehound-devdb -p 127.0.0.1:13308:3306 -e MARIADB_ROOT_PASSWORD=test -e MARIADB_DATABASE=visiblehound mariadb:11.4   # test database
 pnpm typecheck && pnpm build && pnpm test
 pnpm calibrate   # live sites
 ```
 
-`packages/core` is the engine and `packages/cli` the command line. The planned web app will reuse the engine. Design and research: [docs/plan.md](docs/plan.md) (Chinese).
+`packages/core` is the engine, `packages/cli` the command line, and `apps/api` and `apps/web` the web app. Design and research: [docs/plan.md](docs/plan.md) (Chinese).
 
 ## License
 

@@ -22,6 +22,9 @@ const amazon = (bot: string) => `${KIT.slice(0, -1)}; compatible; ${bot}/0.1) Ch
 const core = (token: string, vendor: string, purpose: CrawlerPurpose, robotsApplies: Crawler['robotsApplies'], userAgent?: string): Crawler =>
   ({ token, vendor, purpose, robotsApplies, core: true, ...(userAgent && { userAgent }) });
 
+const extra = (token: string, vendor: string, purpose: CrawlerPurpose, robotsApplies: Crawler['robotsApplies'] = 'unknown'): Crawler =>
+  ({ token, vendor, purpose, robotsApplies, core: false });
+
 /**
  * User agents checked on 2026-12-29 against the OpenAI, Perplexity, Meta and Amazon crawler pages.
  * The Anthropic and Google strings were NOT re-checked against vendor pages that day.
@@ -48,6 +51,22 @@ export const BUILTIN: CrawlerList = {
     core('Perplexity-User', 'Perplexity', 'user', 'no'),
     core('meta-externalfetcher', 'Meta', 'user', 'no'),
     core('Amzn-User', 'Amazon', 'user', 'no'),
+    // Informational only. Chinese engines and others site owners meet in logs; from ai.robots.txt, 2026-12-29.
+    extra('Kimi-SearchBot', 'Moonshot AI', 'search', 'yes'),
+    extra('KimiBot', 'Moonshot AI', 'training', 'yes'),
+    extra('Kimi-User', 'Moonshot AI', 'user'),
+    extra('Bytespider', 'ByteDance', 'training', 'no'),
+    extra('DoubaoBot', 'ByteDance', 'other'),
+    extra('DeepSeekBot', 'DeepSeek', 'training', 'no'),
+    extra('QwenBot', 'Alibaba', 'training'),
+    extra('TongyiBot', 'Alibaba', 'user'),
+    extra('ERNIEBot', 'Baidu', 'training'),
+    extra('YiyanBot', 'Baidu', 'user'),
+    extra('ChatGLM-Spider', 'Zhipu AI', 'training'),
+    extra('PetalBot', 'Huawei', 'search', 'yes'),
+    extra('MistralAI-Index', 'Mistral AI', 'search', 'yes'),
+    extra('MistralAI-User', 'Mistral AI', 'user'),
+    extra('DuckAssistBot', 'DuckDuckGo', 'user', 'yes'),
   ],
 };
 

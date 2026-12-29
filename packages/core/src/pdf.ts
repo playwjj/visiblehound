@@ -33,6 +33,8 @@ export async function htmlToPdf(html: string, output: string, chrome: string): P
     await rm(output, { force: true }); // so a stale file cannot pass for a fresh one
     await promisify(execFile)(chrome, [
       '--headless=new', '--disable-gpu', '--no-first-run', '--no-pdf-header-footer',
+      // Chrome's own sandbox needs privileges most containers lack; the page is script-free and self-made.
+      ...(process.env.CHROME_NO_SANDBOX === '1' ? ['--no-sandbox', '--disable-dev-shm-usage'] : []),
       `--user-data-dir=${join(dir, 'profile')}`, `--print-to-pdf=${resolve(output)}`, pathToFileURL(page).href,
     ], { timeout: 60_000 });
     if (!(await stat(output)).size) throw new Error('Chrome wrote an empty PDF');

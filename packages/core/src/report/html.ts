@@ -8,7 +8,7 @@ const CSS = `
 @media screen and (prefers-color-scheme:dark){:root{--ink:#e6ebe8;--dim:#9aa8a1;--line:#33403a;--bg:#121816;--soft:#1b2320;--pass:#62c793;--warn:#e0ac47;--fail:#f28b82;--info:#93b4d3}}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 system-ui,-apple-system,"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif}
 main{max-width:960px;margin:auto;padding:40px 24px}h1{font-size:28px;line-height:1.25;margin:0;overflow-wrap:anywhere}h2{font-size:19px;margin:36px 0 12px}p{margin:6px 0}
-.dim{color:var(--dim)}.head{display:flex;gap:32px;justify-content:space-between;align-items:flex-end;flex-wrap:wrap}.score{font-size:56px;line-height:1;font-weight:650;font-variant-numeric:tabular-nums}.score small{font-size:18px;color:var(--dim);font-weight:400}.score.none{font-size:28px}
+.dim{color:var(--dim)}.logo{display:block;max-height:48px;max-width:220px;margin-bottom:12px}.head{display:flex;gap:32px;justify-content:space-between;align-items:flex-end;flex-wrap:wrap}.score{font-size:56px;line-height:1;font-weight:650;font-variant-numeric:tabular-nums}.score small{font-size:18px;color:var(--dim);font-weight:400}.score.none{font-size:28px}
 .groups{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin:24px 0 8px}.groups b{display:block;font-size:20px;font-variant-numeric:tabular-nums}.bar{height:6px;background:var(--line);margin-top:6px}.bar i{display:block;height:100%;background:var(--pass)}
 .flags{border:2px solid var(--fail);padding:12px 20px;margin-top:24px}.flags h2{margin:0;color:var(--fail)}ul,ol{padding-left:22px;margin:8px 0}li{margin:6px 0;overflow-wrap:anywhere}
 .scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;vertical-align:top;padding:9px 12px 9px 0;border-bottom:1px solid var(--line)}th{color:var(--dim);font-weight:500}td.n{white-space:nowrap;font-variant-numeric:tabular-nums}
@@ -19,8 +19,13 @@ section+section{margin-top:64px;border-top:3px solid var(--ink);padding-top:32px
 @media print{main{max-width:none;padding:0}body{font-size:11pt}tr,li,.flags{break-inside:avoid}h2{break-after:avoid}section+section{break-before:page;border:0;margin:0;padding:0}.scroll{overflow:visible}}
 @page{margin:16mm}`;
 
+/** White-label header. `logo` must be a data: image URL. */
+export interface Brand { name?: string; logo?: string }
+
 /** Self-contained page with no scripts; audited sites control some of the text, so everything is escaped. */
-export function renderHtml(reports: AuditReport[], lang: Lang): string {
+export function renderHtml(reports: AuditReport[], lang: Lang, brand: Brand = {}): string {
+  const logo = brand.logo && /^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(brand.logo) ? `<img class="logo" src="${brand.logo}" alt="">` : '';
+  const name = esc(brand.name || 'VisibleHound');
   const t = (x: L) => esc(x[lang]);
   const code = (x: L) => t(x).replace(/`([^`]+)`/g, '<code>$1</code>');
   const G: GroupId[] = ['A', 'B', 'C'];
@@ -35,7 +40,7 @@ ${reports[0]!.checks.filter((c) => c.weight).map((c) => `<tr><td>${t(c.title)}</
   const one = (r: AuditReport) => {
     const todo = actions(r);
     const extra = r.crawlers.filter((c) => !c.core && c.access === 'blocked').map((c) => esc(c.token));
-    return `<section><div class="head"><div><p class="dim">VisibleHound · ${t(T.title)}</p><h1>${esc(host(r))}</h1><p class="dim">${esc(r.startedAt.slice(0, 16).replace('T', ' '))} UTC</p></div>
+    return `<section><div class="head"><div>${logo}<p class="dim">${name} · ${t(T.title)}</p><h1>${esc(host(r))}</h1><p class="dim">${esc(r.startedAt.slice(0, 16).replace('T', ' '))} UTC</p></div>
 <div class="score${r.total === null ? ' none' : ''}">${r.total === null ? t(T.noScore) : `${r.total}<small> / 100</small>`}</div></div>
 <p>${t(T.caveat)}</p>${r.customWeights ? `<p>${t(T.weights)}</p>` : ''}
 <div class="groups">${G.map((g) => `<div>${t(GROUP[g])}<b>${groupText(r, g)}</b><div class="bar"><i style="width:${r.groups[g].max ? ((r.groups[g].score ?? 0) / r.groups[g].max) * 100 : 0}%"></i></div></div>`).join('')}</div>
@@ -51,5 +56,5 @@ ${extra.length ? `<p class="dim">${t(T.community)}: ${extra.join(', ')}</p>` : '
 <h2>${t(T.notes)}</h2><ul><li>${t(T.list)}: ${esc(r.crawlerList.source)}</li><li>${t(T.tier)}: ${t(tierText(r))}. ${t(T.tierNote)}</li>${r.notes.map((n) => `<li>${t(n)}</li>`).join('')}<li>VisibleHound ${esc(r.tool.version)}</li></ul></section>`;
   };
 
-  return `<!doctype html><html lang="${lang === 'zh' ? 'zh-CN' : 'en'}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'"><title>${reports.map((r) => esc(host(r))).join(' / ')} · ${t(T.title)}</title><style>${CSS}</style></head><body><main>${comparison}${reports.map(one).join('')}</main></body></html>\n`;
+  return `<!doctype html><html lang="${lang === 'zh' ? 'zh-CN' : 'en'}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:"><title>${reports.map((r) => esc(host(r))).join(' / ')} · ${t(T.title)}</title><style>${CSS}</style></head><body><main>${comparison}${reports.map(one).join('')}</main></body></html>\n`;
 }

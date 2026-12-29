@@ -3,12 +3,11 @@ import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { styleText } from 'node:util';
 import {
-  actions, audit, COMMUNITY_URL, createDeepJudge, Fetcher, fetchRobots, isStale, llmsDraft, mergeCrawlers, normalizeTarget,
+  actions, audit, COMMUNITY_URL, createDeepJudge, Fetcher, fetchRobots, findChrome, htmlToPdf, isStale, llmsDraft, mergeCrawlers, normalizeTarget,
   parseCommunityList, renderHtml, renderMarkdown, robotsSnippet, validateWeights, VERSION,
   type AuditOptions, type AuditReport, type CrawlerList, type CrawlerOverride, type FetchPolicy, type L, type Lang, type RobotsChoice,
 } from '@visiblehound/core';
 import { Command, InvalidArgumentError, Option } from 'commander';
-import { findChrome, htmlToPdf } from './pdf.ts';
 
 const EXIT_GATE = 1;
 const EXIT_ERROR = 2;

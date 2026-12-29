@@ -6,13 +6,48 @@
 
 | 层 | 性质 | 回答的问题 | 状态 |
 |---|---|---|---|
-| 1. AI 可读性审计 | 确定性，零 API 成本 | AI 爬虫进得来、读得懂吗？ | **可用（CLI）** |
-| 2. 日志信号 | 确定性 | 哪些 AI 爬虫来过，带来多少流量？ | 计划 v1.x |
+| 1. AI 可读性审计 | 确定性，零 API 成本 | AI 爬虫进得来、读得懂吗？ | **可用（CLI、Web）** |
+| 2. 日志信号 | 确定性 | 哪些 AI 爬虫来过，带来多少流量？ | **可用（Web）** |
 | 3. 引用采样 | 估算，自带 API key | AI 回答提及、引用你的频率？ | 计划 v2.x |
 
 > 可读性分 = **准备程度，不是引用率**。真实引用率对全行业都是黑盒：除 AI 厂商外，没人看得到用户问了什么。
 
-## 快速开始
+## Web 版（Docker）
+
+多站点、定时复审与变化告警、分数走势、日志分析、分享链接、白标报告。需要 Docker Compose，镜像尚未发布，目前从源码构建：
+
+```bash
+cp .env.example .env    # 首次启动前修改 DB_PASSWORD
+docker compose up -d --build
+docker compose logs visiblehound   # 查看首次设置所需的初始化码
+```
+
+打开 `http://localhost:8080`，输入初始化码并设置密码。镜像自带 Chromium 和中文字体；数据库是同一 compose 里的 MariaDB，不对外开放端口。
+
+- **对外提供访问时**请放在 HTTPS 反向代理之后，并把 `APP_URL` 设为 https 地址。
+- **忘记密码**：`docker compose exec visiblehound node dist/main.js reset-password`。
+- **备份**：两个数据卷都要备份。`/data/secret.key` 用来解密已保存的 token 和 webhook，丢失后需重新填写。
+- 审计目标默认不能是内网地址；确有需要时设 `ALLOW_PRIVATE_TARGETS=1`。
+
+### 日志信号
+
+三种来源，可在站点里同时使用：
+
+| 来源 | 用法 | 说明 |
+|---|---|---|
+| 上传文件 | 站点 → 日志 → 上传 | nginx/Apache combined、vhost_combined、JSON 行、Cloudflare Logpush，可为 `.gz` |
+| 挂载目录 | `LOG_PATH` 指向日志目录，站点里填 `access.log*` | 每 15 分钟增量读取，识别轮转；文件须对 uid 1000 可读 |
+| Cloudflare | 填 Zone ID 和 Analytics Read token | 每 6 小时同步。**尚未用真实账号验证** |
+
+- **不保存原始日志和 IP**，只保存按天汇总的计数。IP 只在导入时用来核对厂商公布的网段。
+- **访问日志与 Cloudflare 分开显示，从不相加**：两者会重叠；Cloudflare 是采样估算，零不等于没来过；免费套餐没有来源（referrer）数据。
+- 源站日志看不到被 CDN 缓存或 WAF 拦下的请求。Amazon、Meta 等未公布机器可读网段的厂商无法验真。
+- AI 平台带来的访问按来源页识别，是下限，很多 AI 应用不带来源信息。
+- “诊断”把 robots.txt 判定与真实来访对照，例如“已放行但零来访”“真爬虫被拒绝”“疑似 WAF 红标可忽略”。
+
+告警 webhook 收到 JSON：`{"text", "site", "target", "changes", "url"}`。
+
+## 命令行
 
 需要 Node.js 22 以上。npm 包尚未发布，目前从源码构建：
 
@@ -50,6 +85,8 @@ visiblehound ci-template                                       # GitHub Actions 
 
 ### B 组的两个档位
 
+> `--deep` 是**实验性**功能，尚未用真实 API 验证，只在命令行提供。
+
 默认的规则版用段落长度、数字密度等代理指标。`--deep` 改由 Claude 评判最多 5 页的标题、自包含程度与事实。两档分数不可比较，报告始终注明档位。
 
 `--deep` 是唯一会把页面正文发给第三方（Anthropic API）的功能，费用计入你自己的账户。默认模型 `claude-opus-5-6` 要求 30 天数据保留，可用 `--model` 更换。
@@ -77,11 +114,12 @@ ant auth login   # 或设置 ANTHROPIC_API_KEY；ant CLI：https://platform.clau
 ## 开发
 
 ```bash
+docker run -d --name visiblehound-devdb -p 127.0.0.1:13308:3306 -e MARIADB_ROOT_PASSWORD=test -e MARIADB_DATABASE=visiblehound mariadb:11.4   # 测试用数据库
 pnpm typecheck && pnpm build && pnpm test
 pnpm calibrate   # 访问真实站点
 ```
 
-`packages/core` 是引擎，`packages/cli` 是命令行；后续 Web 版复用同一引擎。设计与研究见 [docs/plan.md](docs/plan.md)。
+`packages/core` 是引擎，`packages/cli` 是命令行，`apps/api` 与 `apps/web` 是 Web 版。设计与研究见 [docs/plan.md](docs/plan.md)。
 
 ## 许可证
 

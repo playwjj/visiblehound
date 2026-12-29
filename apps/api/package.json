@@ -1,0 +1,31 @@
+{
+  "name": "@visiblehound/api",
+  "private": true,
+  "version": "0.2.0",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "dev": "node build.mjs && node --env-file-if-exists=../../.env dist/main.js"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
+    "@nestjs/common": "^11.0.0",
+    "@nestjs/core": "^11.0.0",
+    "@nestjs/platform-express": "^11.0.0",
+    "cheerio": "^1.2.0",
+    "express": "^5.0.0",
+    "ipaddr.js": "^2.2.0",
+    "kysely": "^0.28.0",
+    "mysql2": "^3.11.5",
+    "nodemailer": "^7.0.0",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.1",
+    "zod": "^4.0.0"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.0",
+    "@types/nodemailer": "^7.0.0",
+    "@visiblehound/core": "workspace:*"
+  },
+  "files": ["dist"]
+}

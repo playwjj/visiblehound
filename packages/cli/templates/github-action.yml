@@ -17,7 +17,7 @@ jobs:
         with:
           node-version: 22
       # Pin the version: scoring weights may change between releases.
-      - run: npx --yes visiblehound@0.1.0 audit example.com --min-score 70 --format html,json --out report/audit
+      - run: npx --yes visiblehound@0.2.0 audit example.com --min-score 70 --format html,json --out report/audit
       - uses: actions/upload-artifact@v4
         if: always()
         with:

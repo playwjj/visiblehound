@@ -7,3 +7,5 @@ coverage/
 visiblehound-report*
 packages/cli/README.md
 packages/cli/LICENSE
+logs/
+data/

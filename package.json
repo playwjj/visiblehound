@@ -1,14 +1,16 @@
 {
   "name": "visiblehound-monorepo",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "packageManager": "pnpm@9.15.0",
   "type": "module",
   "scripts": {
-    "build": "pnpm --filter visiblehound build",
-    "typecheck": "tsc --noEmit",
+    "build": "pnpm -r build",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p apps/api && pnpm --filter @visiblehound/web typecheck",
     "test": "vitest run",
-    "calibrate": "pnpm build && node calibration/run.mjs"
+    "calibrate": "pnpm --filter visiblehound build && node calibration/run.mjs",
+    "dev:api": "pnpm --filter @visiblehound/api dev",
+    "dev:web": "pnpm --filter @visiblehound/web dev"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
@@ -16,5 +18,7 @@
     "typescript": "^5.7.2",
     "vitest": "^3.2.0"
   },
-  "engines": { "node": ">=22" }
+  "engines": {
+    "node": ">=22"
+  }
 }
