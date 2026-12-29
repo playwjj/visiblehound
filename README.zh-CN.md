@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/assets/logo.png" alt="VisibleHound logo" width="120">
+</p>
+
 # VisibleHound
 
 [English](README.md)
