@@ -2,7 +2,7 @@
 
 Any change to weights, thresholds or checks that can move a score is listed under **Scoring**.
 
-## Unreleased
+## 0.4.1 (2026-12-29)
 
 - Web: a competitor's audit now has 5 minutes. A competitor that asks for a long Crawl-delay used to hold back your own result for ten minutes or more. Fewer of its sitemaps and pages are read so that it fits (sitemaps that could not be read are not judged); if it cannot fit, it is skipped with the reason in the report notes.
 

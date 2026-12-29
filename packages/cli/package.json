@@ -1,6 +1,6 @@
 {
   "name": "visiblehound",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "Is your website visible to AI? Deterministic AI-readability audit for SEO/GEO: AI crawler access, WAF probes, server-side rendering, citable content.",
   "type": "module",
   "bin": { "visiblehound": "dist/cli.js" },
