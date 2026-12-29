@@ -2,7 +2,7 @@
 
 Any change to weights, thresholds or checks that can move a score is listed under **Scoring**.
 
-## Unreleased
+## 0.3.1 (2026-12-29)
 
 - Search crawlers outside the scored list, such as ExaSearchBot, are now reported when robots.txt blocks them. Before, the audit could say "None blocked" even after `crawlers update`. The check is now called *Other AI crawlers (not scored)* and shows a warning in this case.
 - That check no longer says "None blocked" when robots.txt could not be read.
