@@ -3,7 +3,7 @@ import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { styleText } from 'node:util';
 import {
-  actions, audit, COMMUNITY_URL, createDeepJudge, Fetcher, fetchRobots, findChrome, htmlToPdf, isStale, llmsDraft, mergeCrawlers, normalizeTarget,
+  actions, audit, COMMUNITY_URL, createDeepJudge, Fetcher, fetchRobots, isStale, llmsDraft, mergeCrawlers, normalizeTarget,
   parseCommunityList, renderHtml, renderMarkdown, robotsSnippet, validateWeights, VERSION,
   type AuditOptions, type AuditReport, type CrawlerList, type CrawlerOverride, type FetchPolicy, type L, type Lang, type RobotsChoice,
 } from '@visiblehound/core';
@@ -11,7 +11,7 @@ import { Command, InvalidArgumentError, Option } from 'commander';
 
 const EXIT_GATE = 1;
 const EXIT_ERROR = 2;
-const FORMATS = ['html', 'pdf', 'json', 'md'];
+const FORMATS = ['html', 'json', 'md'];
 const configDir = join(process.env.XDG_CONFIG_HOME || join(homedir(), '.config'), 'visiblehound');
 const communityFile = join(configDir, 'community-crawlers.json');
 const overrideFile = join(configDir, 'crawlers.json');
@@ -99,13 +99,7 @@ async function runAudit(domain: string, o: AuditFlags): Promise<void> {
   if (o.format) await mkdir(dirname(stem), { recursive: true });
   for (const f of o.format ?? []) {
     const file = `${stem}.${f}`;
-    if (f === 'pdf') {
-      const chrome = await findChrome();
-      if (!chrome) throw new Error('PDF needs Chrome, Chromium or Edge. Install one, set CHROME_PATH, or use --format html.');
-      await htmlToPdf(renderHtml(reports, o.lang), file, chrome);
-    } else {
-      await writeFile(file, f === 'html' ? renderHtml(reports, o.lang) : f === 'md' ? renderMarkdown(reports, o.lang) : `${JSON.stringify(reports, null, 2)}\n`);
-    }
+    await writeFile(file, f === 'html' ? renderHtml(reports, o.lang) : f === 'md' ? renderMarkdown(reports, o.lang) : `${JSON.stringify(reports, null, 2)}\n`);
     warn(`→ ${file}`);
   }
 

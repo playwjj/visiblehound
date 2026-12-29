@@ -60,7 +60,7 @@ async function fix(file: 'robots' | 'llms') {
     <div class="row">
       <el-select v-model="selected" style="width:250px" :aria-label="t('选择审计', 'Choose audit')"><el-option v-for="a in done" :key="a.id" :value="a.id" :label="`${time(a.finished_at)} · ${a.total ?? t('未评分', 'unscored')}`" /></el-select>
       <span class="grow" />
-      <a v-for="f in ['html', 'pdf', 'md', 'json']" :key="f" :href="`/api/audits/${row.id}/report.${f}`" target="_blank" rel="noopener">{{ f.toUpperCase() }}</a>
+      <a v-for="f in ['html', 'md', 'json']" :key="f" :href="`/api/audits/${row.id}/report.${f}`" target="_blank" rel="noopener">{{ f.toUpperCase() }}</a>
       <el-popover trigger="click" width="380">
         <template #reference><el-button>{{ row.share_token ? t('已分享', 'Shared') : t('分享', 'Share') }}</el-button></template>
         <el-switch :model-value="!!row.share_token" :active-text="t('任何有链接的人都能看这份报告', 'Anyone with the link can read this report')" @change="share(!row.share_token)" />

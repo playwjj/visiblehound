@@ -34,7 +34,7 @@ const ZH: [RegExp, string][] = [
   [/^Please sign in/, '请重新登录'], [/^Wrong password/, '密码错误'], [/^Wrong setup code/, '初始化码错误'], [/^Too many attempts/, '尝试次数过多，请 15 分钟后再试'],
   [/^An audit is already running/, '该站点正在审计中'], [/^This file was already imported/, '这个文件已经导入过'], [/^No line could be read/, '没有一行属于本站或能被识别。支持 nginx/Apache combined、vhost_combined、JSON 行和 Cloudflare Logpush'],
   [/^The file is empty/, '文件是空的'], [/^The gzip file is damaged/, 'gzip 文件已损坏'], [/^Mount a log directory/, '请先挂载日志目录并设置 LOG_DIR'], [/^Save a webhook/, '请先保存 webhook 或邮箱'],
-  [/^PDF needs Chrome/, '生成 PDF 需要 Chrome 或 Chromium，Docker 镜像已自带'], [/^File is larger than (.*)/, '文件超过 $1'], [/^Configure a log file/, '请先配置日志文件或 Cloudflare'],
+  [/^File is larger than (.*)/, '文件超过 $1'], [/^Configure a log file/, '请先配置日志文件或 Cloudflare'],
 ];
 export const say = (message: string) => {
   if (lang.value === 'zh') for (const [re, zh] of ZH) if (re.test(message)) return message.replace(new RegExp(`${re.source}.*`), zh);

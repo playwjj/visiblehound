@@ -1,10 +1,7 @@
 import {
-  BadRequestException, Body, ConflictException, Controller, Delete, Get, HttpCode, Inject, Injectable, NotFoundException, Param, Post, Res, ServiceUnavailableException,
+  BadRequestException, Body, ConflictException, Controller, Delete, Get, HttpCode, Inject, Injectable, NotFoundException, Param, Post, Res,
 } from '@nestjs/common';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { audit, findChrome, htmlToPdf, renderHtml, renderMarkdown, type AuditReport } from '@visiblehound/core';
+import { audit, renderHtml, renderMarkdown, type AuditReport } from '@visiblehound/core';
 import type { Response } from 'express';
 import { z } from 'zod';
 import { Alerts, compareReports, type Site } from './alerts.ts';
@@ -18,7 +15,6 @@ export const PERIOD = { daily: 86_400_000, weekly: 7 * 86_400_000 };
 
 @Injectable()
 export class Audits {
-  private pdf: Promise<unknown> = Promise.resolve();
   constructor(@Inject(DB) private readonly db: Db, @Inject(Settings) private readonly settings: Settings, @Inject(Alerts) private readonly alerts: Alerts) {}
 
   /** One audit per site at a time. */
@@ -74,24 +70,6 @@ export class Audits {
   async html(reports: AuditReport[]): Promise<string> {
     return renderHtml(reports, (await this.settings.preferences()).lang, await this.settings.brand());
   }
-
-  /** One Chrome at a time: each takes a few hundred megabytes. */
-  async toPdf(reports: AuditReport[]): Promise<Buffer> {
-    const html = await this.html(reports);
-    const job = this.pdf.catch(() => undefined).then(async () => {
-      const chrome = await findChrome();
-      if (!chrome) throw new ServiceUnavailableException('PDF needs Chrome or Chromium; the Docker image includes it');
-      const dir = await mkdtemp(join(tmpdir(), 'vh-pdf-'));
-      try {
-        await htmlToPdf(html, join(dir, 'report.pdf'), chrome);
-        return await readFile(join(dir, 'report.pdf'));
-      } finally {
-        await rm(dir, { recursive: true, force: true });
-      }
-    });
-    this.pdf = job;
-    return job;
-  }
 }
 
 @Controller('api')
@@ -136,12 +114,12 @@ export class AuditsController {
   @Get('audits/:id/report.:format')
   async download(@Param('id') id: string, @Param('format') format: string, @Res() res: Response) {
     const n = toId(id);
-    if (!['html', 'pdf', 'md', 'json'].includes(format)) throw new BadRequestException('Unknown format');
+    if (!['html', 'md', 'json'].includes(format)) throw new BadRequestException('Unknown format');
     const reports = await this.audits.reports({ id: n });
     const { lang } = await this.settings.preferences();
-    const body = format === 'pdf' ? await this.audits.toPdf(reports) : format === 'html' ? await this.audits.html(reports) : format === 'md' ? renderMarkdown(reports, lang) : JSON.stringify(reports, null, 2);
+    const body = format === 'html' ? await this.audits.html(reports) : format === 'md' ? renderMarkdown(reports, lang) : JSON.stringify(reports, null, 2);
     const host = new URL(reports[0]!.finalUrl).hostname.replace(/[^\w.-]/g, '_');
-    res.setHeader('Content-Type', { html: 'text/html; charset=utf-8', pdf: 'application/pdf', md: 'text/markdown; charset=utf-8', json: 'application/json' }[format]!);
+    res.setHeader('Content-Type', { html: 'text/html; charset=utf-8', md: 'text/markdown; charset=utf-8', json: 'application/json' }[format]!);
     res.setHeader('Content-Disposition', `${format === 'html' ? 'inline' : 'attachment'}; filename="visiblehound-${host}-${n}.${format}"`);
     res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; img-src data:; sandbox");
     res.send(body);

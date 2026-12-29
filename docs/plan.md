@@ -94,9 +94,9 @@ C. 卫生项【卫生——做不扣分，缺了只提示，不当杠杆】
 
 **形态定版（2026-12-28 用户拍板）：核心引擎一份代码，两个壳，先 CLI 后 Web。** 审计层本质是一次性任务，CLI 天然适合且传播门槛最低；日志与采样层需要常驻服务与历史存储，归 Web 版。引擎与壳分离，CLI 不被 Web 拖慢，Web 不重写审计逻辑。
 
-- **CLI（v1 先行，不用 Docker）**：npm 包，`npx visiblehound audit example.com` 直接跑，可进 CI、可脚本化；以后可再出单文件二进制。PDF 导出依赖无头 Chromium，CLI 不捆绑——检测到本机 Chrome 就用，没有则提示安装或只出 HTML/Markdown。**CI 门禁 v1 必做**：`visiblehound audit --min-score 70` 以退出码控制通过/失败，GitHub Action 模板随包发布——CLI 传播靠这个，不等「之后看反馈」。
-- **Web（v2 起，Docker 单容器）**：沿用 Hound 家族同栈。Node + TypeScript、NestJS、Kysely、MariaDB（日志层大表按月分区或汇总表，避免原始日志无限膨胀；原始日志保留期可配）；Vue 3 + Element Plus；报告页可分享只读链接（可选开关）。pnpm monorepo、单 Docker 镜像（supervisor 入口，Chromium 与中文字体烤进镜像，PDF 零配置）、GitHub Actions CI + v* tag 发 Docker Hub `passport888/visiblehound`、MIT 许可证、README 双语、中文文档为准。
-- **报告三格式分工**：Web 报告页为主（分数、检查项、趋势可交互，历史对比靠它）；PDF 导出供分享（给客户/老板的正式报告，品牌头+分数+问题清单+修复建议，无头 Chromium 渲染与 Web 版同样式；白标换 logo/品牌名，商业工具的付费项开源版直接给）；JSON/Markdown 供机器读（API、CI、贴工单）。
+- **CLI（v1 先行，不用 Docker）**：npm 包，`npx visiblehound audit example.com` 直接跑，可进 CI、可脚本化；以后可再出单文件二进制。不做 PDF 导出（v0.3.0 起移除），需要时在浏览器里打印 HTML 报告。**CI 门禁 v1 必做**：`visiblehound audit --min-score 70` 以退出码控制通过/失败，GitHub Action 模板随包发布——CLI 传播靠这个，不等「之后看反馈」。
+- **Web（v2 起，Docker 单容器）**：沿用 Hound 家族同栈。Node + TypeScript、NestJS、Kysely、MariaDB（日志层大表按月分区或汇总表，避免原始日志无限膨胀；原始日志保留期可配）；Vue 3 + Element Plus；报告页可分享只读链接（可选开关）。pnpm monorepo、单 Docker 镜像（不含 Chromium，见下方报告格式）、GitHub Actions CI + v* tag 发 Docker Hub `passport888/visiblehound`、MIT 许可证、README 双语、中文文档为准。
+- **报告三格式分工**：Web 报告页为主（分数、检查项、趋势可交互，历史对比靠它）；自包含 HTML 文件供分享（给客户/老板的正式报告，品牌头+分数+问题清单+修复建议，自带打印样式，可在浏览器里另存为 PDF；v0.3.0 起移除 PDF 导出，因为 Chromium 占镜像八成体积；白标换 logo/品牌名，商业工具的付费项开源版直接给）；JSON/Markdown 供机器读（API、CI、贴工单）。
 - **抓取**：服务端 HTTP 抓取（不跑无头浏览器做审计——审计对象正是「无 JS 时 AI 看到什么」，跑浏览器反而测错）；严格限速、遵守目标站 robots 的 Crawl-delay、标识自身 UA。
 - **SSRF 与抓取安全（v1 必做）**：审计任意 URL 是 Web 版的命门——禁内网/保留地址段（含 DNS 解析后校验、防重绑定）、限重定向链长度、限响应体积与超时、限协议为 http/https。CLI 本地跑风险低但同一引擎共用同一套防护，Web 版上线前必须过安全自查。
 - **任务**：DB 队列跑定时审计/采样，失败重试与告警；API key 加密存储（AES-256-GCM，同 ChatHound 做法）。
@@ -151,8 +151,8 @@ C. 卫生项【卫生——做不扣分，缺了只提示，不当杠杆】
 
 ## 八、版本路线图
 
-- **v0.1–v1.0 审计层（CLI 先行）**：域名审计（A/B/C 三组检查项 + 评分 + 修复清单；B 组规则版判定默认、BYOK 深度判定可选），npm 包 `npx visiblehound audit <域名>`，报告出 HTML/PDF（可选依赖本机 Chrome）/JSON/Markdown。v1 同步交付：竞品对比审计、修复片段生成器（robots.txt AI 爬虫段 + llms.txt 草稿）、CI 门禁（`--min-score` 退出码 + GitHub Action 模板随包发布）、爬虫名单远程拉取 + 本地覆盖（报告标注名单版本）、SSRF/抓取安全防护、评分校准集公开。验收标准：拿 404401.xyz、starngage.com、gzhaohong.com 三个自有站实测，检查项结论与已知事实（robots 规则、SSR 情况、爬虫拦截）逐项对得上。
-- **v1.x Web 壳 + 日志层**：同一引擎装进 Docker 单容器（NestJS+Vue+MariaDB，Chromium+中文字体烤进镜像）；多站点、定时复检与变化告警、历史趋势、报告分享链接、PDF 白标；access log 导入 + Cloudflare API 通道、AI 爬虫分类与 IP 验真、引荐流量、审计-日志联动诊断。
+- **v0.1–v1.0 审计层（CLI 先行）**：域名审计（A/B/C 三组检查项 + 评分 + 修复清单；B 组规则版判定默认、BYOK 深度判定可选），npm 包 `npx visiblehound audit <域名>`，报告出 HTML/JSON/Markdown。v1 同步交付：竞品对比审计、修复片段生成器（robots.txt AI 爬虫段 + llms.txt 草稿）、CI 门禁（`--min-score` 退出码 + GitHub Action 模板随包发布）、爬虫名单远程拉取 + 本地覆盖（报告标注名单版本）、SSRF/抓取安全防护、评分校准集公开。验收标准：拿 404401.xyz、starngage.com、gzhaohong.com 三个自有站实测，检查项结论与已知事实（robots 规则、SSR 情况、爬虫拦截）逐项对得上。
+- **v1.x Web 壳 + 日志层**：同一引擎装进 Docker 单容器（NestJS+Vue+MariaDB）；多站点、定时复检与变化告警、历史趋势、报告分享链接、报告白标；access log 导入 + Cloudflare API 通道、AI 爬虫分类与 IP 验真、引荐流量、审计-日志联动诊断。
 - **v2.x 采样层**：提示词集管理、Perplexity 先行、OpenAI/Gemini 跟进、原始回答落盘、成本护栏、竞品声量；中文引擎逐个核实 API 引用能力后接入。
 - **之后看反馈**：MCP 接口（让 Agent 查自家可见度）、与 QuoteHound/CatalogHound 联动；在线演示实例（只跑审计层、限流）作传播，效果比 README 强，但须先过 SSRF 安全自查再公开。
 

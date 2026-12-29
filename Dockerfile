@@ -1,4 +1,4 @@
-# One image: API, worker, web UI and Chromium for PDFs.
+# One image: API, worker, and web UI.
 # Dependencies are plain JavaScript, so the build stage runs on the builder's own CPU.
 FROM --platform=$BUILDPLATFORM node:22-alpine AS build
 RUN corepack enable && corepack prepare pnpm@9.15.0 --activate
@@ -15,11 +15,9 @@ RUN pnpm --filter @visiblehound/api build \
  && pnpm --filter @visiblehound/api deploy --prod /out
 
 FROM node:22-alpine
-RUN apk add --no-cache chromium font-wqy-zenhei tini
+RUN apk add --no-cache tini
 WORKDIR /app
-# Chromium's own sandbox needs privileges a container does not have. It only ever
-# renders our script-free reports, as an unprivileged user.
-ENV NODE_ENV=production PORT=8080 DATA_DIR=/data WEB_DIR=/app/web CHROME_PATH=/usr/bin/chromium-browser CHROME_NO_SANDBOX=1
+ENV NODE_ENV=production PORT=8080 DATA_DIR=/data WEB_DIR=/app/web
 COPY --from=build /out/package.json ./
 COPY --from=build /out/node_modules ./node_modules
 COPY --from=build /out/dist ./dist

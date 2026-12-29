@@ -22,7 +22,7 @@ docker compose up -d    # add --build to build from source instead
 docker compose logs visiblehound   # shows the setup code
 ```
 
-Open `http://localhost:8080`, enter the setup code and choose a password. The image includes Chromium and a Chinese font. MariaDB runs in the same compose file and publishes no port.
+Open `http://localhost:8080`, enter the setup code and choose a password. MariaDB runs in the same compose file and publishes no port.
 
 - **Exposing it:** put it behind an HTTPS reverse proxy and set `APP_URL` to the https address.
 - **Lost password:** `docker compose exec visiblehound node dist/main.js reset-password`.
@@ -57,7 +57,7 @@ node packages/cli/dist/cli.js audit example.com
 Once published, the same command is `npx visiblehound audit example.com`.
 
 ```bash
-visiblehound audit example.com --format html,pdf,json,md       # write reports
+visiblehound audit example.com --format html,json,md       # write reports
 visiblehound audit example.com --compare rival-a.com,rival-b.com
 visiblehound audit example.com --min-score 70 --fail-on-flag   # CI gate
 visiblehound audit http://localhost:3000 --allow-private       # your dev server
@@ -67,7 +67,7 @@ visiblehound crawlers update                                   # refresh the com
 visiblehound ci-template                                       # GitHub Actions workflow
 ```
 
-Exit codes: `0` success, `1` CI gate failed, `2` error. PDF uses the Chrome, Chromium or Edge already on your machine. `--lang zh|en` sets the language.
+Exit codes: `0` success, `1` CI gate failed, `2` error. The HTML report is one self-contained file; to get a PDF, print it from your browser. `--lang zh|en` sets the language.
 
 ## What it checks
 

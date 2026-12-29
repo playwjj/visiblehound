@@ -7,7 +7,7 @@ import { DB, type Db } from './db.ts';
 import { policy } from './env.ts';
 
 export interface Preferences { lang: Lang; brandName: string; brandLogo: string; retentionDays: number; autoUpdateLists: boolean }
-const DEFAULTS: Preferences = { lang: 'zh', brandName: '', brandLogo: '', retentionDays: 400, autoUpdateLists: true };
+const DEFAULTS: Preferences = { lang: 'en', brandName: '', brandLogo: '', retentionDays: 400, autoUpdateLists: true };
 
 @Injectable()
 export class Settings {

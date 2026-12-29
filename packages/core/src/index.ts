@@ -7,7 +7,6 @@ export * from './fetcher.ts';
 export * from './fix.ts';
 export * from './ipranges.ts';
 export * from './logs.ts';
-export * from './pdf.ts';
 export { sameSite } from './page.ts';
 export * from './report/html.ts';
 export * from './report/markdown.ts';

@@ -22,7 +22,7 @@ docker compose up -d    # 如需从源码构建，加 --build
 docker compose logs visiblehound   # 查看首次设置所需的初始化码
 ```
 
-打开 `http://localhost:8080`，输入初始化码并设置密码。镜像自带 Chromium 和中文字体；数据库是同一 compose 里的 MariaDB，不对外开放端口。
+打开 `http://localhost:8080`，输入初始化码并设置密码。数据库是同一 compose 里的 MariaDB，不对外开放端口。
 
 - **对外提供访问时**请放在 HTTPS 反向代理之后，并把 `APP_URL` 设为 https 地址。
 - **忘记密码**：`docker compose exec visiblehound node dist/main.js reset-password`。
@@ -59,7 +59,7 @@ node packages/cli/dist/cli.js audit example.com
 发布后等价于 `npx visiblehound audit example.com`。
 
 ```bash
-visiblehound audit example.com --format html,pdf,json,md       # 输出报告
+visiblehound audit example.com --format html,json,md       # 输出报告
 visiblehound audit example.com --compare rival-a.com,rival-b.com   # 竞品并排对比
 visiblehound audit example.com --min-score 70 --fail-on-flag   # CI 门禁
 visiblehound audit http://localhost:3000 --allow-private       # 审计本地开发站
@@ -69,7 +69,7 @@ visiblehound crawlers update                                   # 更新社区爬
 visiblehound ci-template                                       # GitHub Actions 模板
 ```
 
-退出码：`0` 成功，`1` 门禁未过，`2` 出错。PDF 使用本机已装的 Chrome、Chromium 或 Edge。`--lang zh|en` 切换语言。
+退出码：`0` 成功，`1` 门禁未过，`2` 出错。HTML 报告是单个自包含文件；需要 PDF 时，在浏览器里打印并另存即可。`--lang zh|en` 切换语言。
 
 本地覆盖名单放在 `~/.config/visiblehound/crawlers.json`，格式为 `{"crawlers": [{"token": "MyBot", "purpose": "search", "core": true}], "remove": ["CCBot"]}`；`core: true` 的爬虫才计分。社区名单只作提示，不影响分数。
 

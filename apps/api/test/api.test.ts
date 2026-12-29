@@ -151,8 +151,8 @@ describe('sites and audits', () => {
     await call('POST', `/api/sites/${id}/audits`);
     await drain();
     expect(hooks).toHaveLength(1);
-    expect(hooks[0]!.text).toContain('新红标');
-    expect(hooks[0]!.text).toContain('总分从');
+    expect(hooks[0]!.text).toContain('New red flag');
+    expect(hooks[0]!.text).toContain('Score fell from');
   });
   it('shares a report only while enabled', async () => {
     const audit = (await call('GET', `/api/sites/${id}/audits`)).body[0].id;
@@ -166,7 +166,9 @@ describe('sites and audits', () => {
     cookie = saved;
     await call('POST', `/api/audits/${audit}/share`, { enabled: false });
     expect((await call('GET', `/share/${token}`)).status).toBe(404);
-    expect((await call('GET', `/api/audits/${audit}/report.md`)).body).toContain('AI 可读性审计报告');
+    expect((await call('GET', `/api/audits/${audit}/report.md`)).body).toContain('AI-readability audit');
+    expect((await call('GET', `/api/audits/${audit}/report.html`)).body).toContain('<html lang="en">');
+    expect((await call('GET', `/api/audits/${audit}/report.pdf`)).status).toBe(400);
   });
   it('retries a failing audit and then reports the reason', async () => {
     const dead = (await call('POST', '/api/sites', { name: 'Dead', url: 'http://127.0.0.1:1', schedule: 'off' })).body.id;
