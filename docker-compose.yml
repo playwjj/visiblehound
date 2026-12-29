@@ -14,6 +14,7 @@ services:
       interval: 5s
       timeout: 3s
       retries: 30
+      start_period: 120s   # first start creates the database, which is slow on a busy disk
 
   visiblehound:
     image: passport888/visiblehound:latest
