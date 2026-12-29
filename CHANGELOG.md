@@ -2,7 +2,7 @@
 
 Any change to weights, thresholds or checks that can move a score is listed under **Scoring**.
 
-## Unreleased
+## 0.3.2 (2026-12-29)
 
 - Log statistics now count `Baiduspider-render` as Baiduspider. Before, most Baidu visits could be missing.
 - Unverified requests under a crawler's name for sensitive files (`/.env`, `/.git/HEAD`, `/.aws/credentials` and similar) are reported as suspected scanning and left out of the crawler statistics. Before, they could show up as dead links. This also applies to data already imported.

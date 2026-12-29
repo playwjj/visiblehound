@@ -52,7 +52,7 @@ docker compose logs visiblehound   # 查看首次设置所需的初始化码
 需要 Node.js 22 以上。直接从 GitHub Release 运行：
 
 ```bash
-npx --yes https://github.com/playwjj/visiblehound/releases/download/v0.3.1/visiblehound-0.3.1.tgz audit example.com
+npx --yes https://github.com/playwjj/visiblehound/releases/download/v0.3.2/visiblehound-0.3.2.tgz audit example.com
 ```
 
 也可以用 `npm install -g` 加同一网址，安装 `visiblehound` 命令。本项目没有发布到 npm，请不要省略网址直接运行 `npx visiblehound`。从源码构建：先运行 `pnpm install && pnpm build`，再用 `node packages/cli/dist/cli.js`。
