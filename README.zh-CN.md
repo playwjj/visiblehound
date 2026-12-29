@@ -16,6 +16,16 @@
 
 > 可读性分 = **准备程度，不是引用率**。真实引用率对全行业都是黑盒：除 AI 厂商外，没人看得到用户问了什么。
 
+<p align="center">
+  <img src="docs/assets/screenshot-dashboard.png" alt="VisibleHound Web 站点列表：各站可读性分与红标" width="800">
+</p>
+
+<p align="center">
+  <img src="docs/assets/screenshot-report.png" alt="VisibleHound 审计报告：总分、A/B/C 分组与逐项发现" width="800">
+</p>
+
+Web 界面：各站可读性分一目了然，审计报告逐项给出证据与修复建议。
+
 ## Web 版（Docker）
 
 多站点、定时复审与变化告警、分数走势、日志分析、分享链接、白标报告。需要 Docker Compose，镜像为 [`passport888/visiblehound`](https://hub.docker.com/r/passport888/visiblehound)（amd64 与 arm64）：

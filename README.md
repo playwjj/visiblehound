@@ -16,6 +16,16 @@
 
 > The readability score measures **readiness, not citation rate**. Real citation rates are a black box for the whole industry: nobody outside the AI vendors can see what users asked.
 
+<p align="center">
+  <img src="docs/assets/screenshot-dashboard-en.png" alt="VisibleHound web dashboard: sites with readability scores and red flags" width="800">
+</p>
+
+<p align="center">
+  <img src="docs/assets/screenshot-report-en.png" alt="VisibleHound audit report: total score, A/B/C groups and per-check findings" width="800">
+</p>
+
+The web app: every site's readability score at a glance, and an audit report with per-check evidence and fixes.
+
 ## Web app (Docker)
 
 Several sites, scheduled audits with change alerts, score history, log analysis, share links and white-label reports. Needs Docker Compose. The image is [`passport888/visiblehound`](https://hub.docker.com/r/passport888/visiblehound) (amd64 and arm64):
