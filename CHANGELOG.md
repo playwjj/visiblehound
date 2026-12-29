@@ -10,7 +10,9 @@ Any change to weights, thresholds or checks that can move a score is listed unde
 
 **Scoring**
 
-- No change.
+- A short page that loads a script but has a real sentence in its raw HTML no longer counts as client-rendered. Its server-rendering points are restored and the red flag is gone.
+- Other short pages that are unclear get a *suspected* red flag instead of a confirmed one, so `--fail-on-flag` ignores them. Points do not change.
+- Pages of under 100 words whose visible text asks for JavaScript now count as client-rendered.
 
 ## 0.2.0 (2026-12-29)
 

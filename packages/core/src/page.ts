@@ -23,7 +23,8 @@ export interface PageFacts {
   bodyText: string;
   /** Approximate word count: Latin words + CJK characters / 2. */
   units: number;
-  shell: boolean;
+  /** Raw HTML with almost no content that scripts are expected to fill in; null when the page has content. */
+  shell: 'confirmed' | 'suspected' | null;
   noindex: boolean;
   canonical?: string;
   internalLinks: string[];
@@ -177,10 +178,23 @@ export function analyzePage(r: FetchResult): PageFacts {
 
   const scripts = all('script').filter((n) => attr(n, 'src') !== undefined || type(n) === 'module').length;
   const noscript = all('noscript').map((n) => textOf(n)).join(' ');
-  const asksForJs = /enable javascript|requires javascript|启用\s*javascript|javascript\s*to run/i.test(noscript);
+  const asksForJs = /enable javascript|requires javascript|启用\s*javascript|javascript\s*to run/i.test(`${noscript} ${bodyText}`);
   const roots = new Set(['root', 'app', '__next', '__nuxt', '___gatsby']);
   const emptyRoot = [...all('div').filter((n) => roots.has(attr(n, 'id') ?? '')).slice(0, 5), ...all('app-root').slice(0, 1)]
     .some((n) => countUnits(textOf(n)) < 20);
+  const findShell = (): PageFacts['shell'] => {
+    if (!scripts || units >= 100) return null;
+    if (emptyRoot || asksForJs || units < 5) return 'confirmed';
+    if (units >= 30) return null;
+    // A short page with a real sentence is just short, unless an empty mount point suggests more is to come.
+    let sentence = false;
+    walk(body, (n) => {
+      if (n.type === 'text' && countUnits(n.data ?? '') >= 8) sentence = true;
+      return !INVISIBLE.has(n.name ?? '');
+    });
+    const emptyMount = (body.children ?? []).some((n) => n.name === 'div' && !!attr(n, 'id') && !textOf(n));
+    return sentence && !emptyMount ? null : 'suspected';
+  };
 
   const internalLinks = new Set<string>();
   for (const a of all('a')) {
@@ -248,7 +262,7 @@ export function analyzePage(r: FetchResult): PageFacts {
     description: squash(metas('name', 'description')[0] ?? ''),
     h1: all('h1').map((n) => textOf(n)).filter(Boolean),
     headings, sections, text, bodyText, units,
-    shell: scripts > 0 && (units < 30 || (units < 100 && (emptyRoot || asksForJs))),
+    shell: findShell(),
     noindex: /\b(noindex|none)\b/i.test(`${robotsMeta},${String(r.headers['x-robots-tag'] ?? '')}`),
     canonical: resolve(attr(rel('canonical'), 'href'))?.href,
     internalLinks: [...internalLinks], externalLinks,

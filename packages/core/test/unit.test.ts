@@ -78,13 +78,25 @@ describe('page analysis', () => {
     expect(countUnits('你好世界')).toBe(2);
   });
   it('detects client-rendered shells but not short static pages', () => {
-    expect(analyzePage(response('<html><body><div id="root"></div><script src="/a.js"></script></body></html>')).shell).toBe(true);
-    expect(analyzePage(response('<html><body><p>Under construction</p></body></html>')).shell).toBe(false);
+    expect(analyzePage(response('<html><body><div id="root"></div><script src="/a.js"></script></body></html>')).shell).toBe('confirmed');
+    expect(analyzePage(response('<html><body><p>Under construction</p></body></html>')).shell).toBeNull();
+  });
+  it('does not take a short page with a script for a shell', () => {
+    const shell = (body: string) => analyzePage(response(`<html><body>${body}<script src="/s.js"></script></body></html>`)).shell;
+    const nav = '<ul><li>Home</li><li>About us</li><li>Pricing</li><li>Contact</li><li>Sign in</li></ul>';
+    const sentence = '<p>This domain is for use in documentation examples without needing permission.</p>';
+    expect(shell(sentence)).toBeNull();
+    expect(shell('<p>我们是一家位于新加坡的数字营销公司，欢迎来信联系。</p>')).toBeNull();
+    expect(shell(nav)).toBe('suspected');
+    expect(shell(`${sentence}<div id="main-view"></div>`)).toBe('suspected');
+    expect(shell(`${sentence}<div id="root"></div>`)).toBe('confirmed');
+    expect(shell('<p>You need to enable JavaScript to run this app.</p>')).toBe('confirmed');
+    expect(shell('Loading…')).toBe('confirmed');
   });
   it('does not count script data as visible text', () => {
     const p = analyzePage(response(`<body><div id="__next"></div><script>window.x="${'word '.repeat(500)}"</script><script src="a.js"></script></body>`));
     expect(p.units).toBe(0);
-    expect(p.shell).toBe(true);
+    expect(p.shell).toBe('confirmed');
   });
   it('flags facts that exist only in JSON-LD', () => {
     const page = (text: string) => analyzePage(response(`<body><p>${text}</p><script type="application/ld+json">{"@type":"Offer","price":"49.00"}</script></body>`));

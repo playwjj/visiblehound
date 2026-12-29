@@ -122,6 +122,13 @@ describe('audit', () => {
     expect(check(r, 'server-rendered').score).toBe(0);
     expect(r.groups.B.score).toBe(0);
   });
+  it('only suspects client rendering when a short page is unclear', async () => {
+    const nav = '<html><body><ul><li>Home</li><li>About us</li><li>Pricing</li><li>Contact</li><li>Sign in</li></ul><script src="/x.js"></script></body></html>';
+    const r = await run(await serve(site({ '/': nav })));
+    expect(r.vetoes).toMatchObject([{ id: 'client-rendered', confidence: 'suspected' }]);
+    const short = '<html><body><p>This domain is for use in documentation examples without needing permission.</p><script src="/x.js"></script></body></html>';
+    expect((await run(await serve(site({ '/': short })))).vetoes).toEqual([]);
+  });
   it('flags a fully noindexed site', async () => {
     const n = '<meta name="robots" content="noindex">';
     const r = await run(await serve(site({ '/': page('H', n), '/a': page('A', n), '/b': page('B', n) })));

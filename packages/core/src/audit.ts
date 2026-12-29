@@ -196,7 +196,7 @@ async function run(target: string, started: number, fetcher: Fetcher, options: A
     ...(ev.deep && { deep: { model: ev.deep.model, pages: ev.deep.judgements.length, inputTokens: ev.deep.inputTokens, outputTokens: ev.deep.outputTokens } }),
     vetoes: findVetoes(ev), checks, crawlers, crawlerList: { version: list.version, source: list.source, stale }, probes,
     pages: [
-      ...pages.map((p) => ({ url: p.url, status: p.status, title: p.title, units: p.units, shell: p.shell, noindex: p.noindex })),
+      ...pages.map((p) => ({ url: p.url, status: p.status, title: p.title, units: p.units, shell: !!p.shell, noindex: p.noindex })),
       ...failed.map((f) => ({ url: f.url, status: f.status, title: '', units: 0, shell: false, noindex: false, ...(f.error && { error: f.error }) })),
     ],
     notes,
@@ -223,7 +223,8 @@ function findVetoes(ev: Evidence): Veto[] {
           : l(`浏览器 UA 正常，但这些爬虫 UA 被拦：${denied.join(', ')}。可能是封锁爬虫，也可能只是识破了伪装`, `Browser user agents work but these crawler user agents are refused: ${denied.join(', ')}. Either crawlers are blocked or the WAF spotted the imitation`),
     });
   }
-  if (ev.home?.shell) out.push({ id: 'client-rendered', confidence: 'confirmed', message: l('首页是纯客户端渲染，原始 HTML 没有正文，多数 AI 爬虫看到的是空白页', 'The home page is client-rendered with no text in raw HTML, so most AI crawlers see a blank page') });
+  if (ev.home?.shell === 'suspected') out.push({ id: 'client-rendered', confidence: 'suspected', message: l('首页原始 HTML 的正文很少，可能依赖脚本渲染。请查看网页源代码，确认主要内容是否在其中', 'The home page has very little text in raw HTML and may rely on scripts to render. View the page source to check that the main content is there') });
+  else if (ev.home?.shell) out.push({ id: 'client-rendered', confidence: 'confirmed', message: l('首页是纯客户端渲染，原始 HTML 没有正文，多数 AI 爬虫看到的是空白页', 'The home page is client-rendered with no text in raw HTML, so most AI crawlers see a blank page') });
   if (ev.home?.noindex && ev.pages.every((p) => p.noindex)) out.push({ id: 'site-noindex', confidence: 'confirmed', message: l(`读取的 ${ev.pages.length} 页全部设置了 noindex`, `All ${ev.pages.length} pages read are set to noindex`) });
   return out;
 }
