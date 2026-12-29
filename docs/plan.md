@@ -172,4 +172,4 @@ C. 卫生项【卫生——做不扣分，缺了只提示，不当杠杆】
 
 ---
 
-*定版记录（2026-12-28）：项目名 VisibleHound（CiteHound 同赛道已被占用、GeoHound 为已有 GIS 扩展、AIHound 为 Netwrix 凭证扫描器，均弃用；VisibleHound 已核 npm/GitHub 无同名、visiblehound.dev/.io 未注册、.com 已被注册）；形态先 CLI 后 Web、报告三格式。待拍板：中文引擎优先级。*
+*定版记录（2026-12-29）：项目名 VisibleHound（CiteHound/AnswerHound 同赛道已被占用、GeoHound 为已有 GIS 扩展、AIHound 为 Netwrix 凭证扫描器、RankHound/WatchHound 已占用，均弃用；VisibleHound 已核同赛道产品/npm/GitHub 无同名、visiblehound.com/.dev/.io/.ai 均未注册；SniffHound 为备选名）；形态先 CLI 后 Web、报告三格式。待拍板：中文引擎优先级。*
