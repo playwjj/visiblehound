@@ -1,7 +1,7 @@
 import {
   BadRequestException, Body, ConflictException, Controller, Delete, Get, HttpCode, Inject, Injectable, NotFoundException, Param, Post, Res,
 } from '@nestjs/common';
-import { audit, renderHtml, renderMarkdown, type AuditReport } from '@visiblehound/core';
+import { audit, renderHtml, renderMarkdown, TimeLimitError, type AuditReport } from '@visiblehound/core';
 import type { Response } from 'express';
 import { z } from 'zod';
 import { Alerts, compareReports, type Site } from './alerts.ts';
@@ -11,6 +11,8 @@ import { parse, toId } from './http.ts';
 import { newToken } from './secrets.ts';
 import { Settings } from './settings.ts';
 
+/** The site's own result waits for its competitors, so a slow one must not hold it up for long. */
+const COMPETITOR_MS = 5 * 60_000;
 export const PERIOD = { daily: 86_400_000, weekly: 7 * 86_400_000 };
 
 @Injectable()
@@ -34,13 +36,16 @@ export class Audits {
     await this.db.updateTable('audits').set({ status: 'running' }).where('id', '=', auditId).execute();
     const crawlers = await this.settings.crawlers();
     const targets = [site.url, ...(JSON.parse(site.competitors) as string[])];
-    const results = await Promise.allSettled(targets.map((t, i) => audit(t, { maxPages: site.max_pages, crawlers, policy, ignoreRobots: i === 0 && !!site.own_site })));
+    const results = await Promise.allSettled(targets.map((t, i) => audit(t, { maxPages: site.max_pages, crawlers, policy, ignoreRobots: i === 0 && !!site.own_site, ...(i > 0 && { maxDurationMs: COMPETITOR_MS }) })));
     const [own] = results;
     if (own!.status === 'rejected') throw own!.reason;
     const mine = own!.value;
     // A competitor that cannot be reached is noted; it must not cost the site its own result.
     results.forEach((r, i) => {
-      if (i && r.status === 'rejected') mine.notes.push({ zh: `竞品 ${targets[i]} 审计失败：${(r.reason as Error).message}`, en: `Competitor ${targets[i]} could not be audited: ${(r.reason as Error).message}` });
+      if (!i || r.status !== 'rejected') return;
+      const e = r.reason as Error;
+      const why = e instanceof TimeLimitError ? e.text : { zh: e.message, en: e.message };
+      mine.notes.push({ zh: `竞品 ${targets[i]} 审计失败：${why.zh}`, en: `Competitor ${targets[i]} could not be audited: ${why.en}` });
     });
     const reports = results.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : []));
     const previous = await this.db.selectFrom('audits').select('report').where('site_id', '=', site.id).where('status', '=', 'done').orderBy('id', 'desc').limit(1).executeTakeFirst();

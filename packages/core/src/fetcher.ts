@@ -98,6 +98,7 @@ export class Fetcher {
   private readonly agents: { http: http.Agent; https: https.Agent };
   private readonly nextSlot = new Map<string, number>();
   private readonly intervals = new Map<string, number>();
+  private readonly stop = new AbortController();
 
   constructor(policy: FetchPolicy = {}) {
     this.policy = {
@@ -109,7 +110,13 @@ export class Fetcher {
     this.agents = { http: new http.Agent(opts), https: new https.Agent(opts) };
   }
 
+  get closed(): boolean {
+    return this.stop.signal.aborted;
+  }
+
+  /** Requests that are waiting or under way end with an error; later ones are not sent. */
   close(): void {
+    this.stop.abort();
     this.agents.http.destroy();
     this.agents.https.destroy();
   }
@@ -123,7 +130,8 @@ export class Fetcher {
     const now = Date.now();
     const at = Math.max(now, this.nextSlot.get(host) ?? 0);
     this.nextSlot.set(host, at + (this.intervals.get(host) ?? this.policy.minIntervalMs));
-    if (at > now) await sleep(at - now);
+    this.stop.signal.throwIfAborted();
+    if (at > now) await sleep(at - now, undefined, { signal: this.stop.signal });
   }
 
   /** Never throws: failures come back as status 0 with `error` set. */
@@ -162,7 +170,7 @@ export class Fetcher {
       }
     } catch (e) {
       const err = e as NodeJS.ErrnoException;
-      return { ...result, error: err.message || err.code || String(e) };
+      return { ...result, error: this.closed ? 'Stopped' : err.message || err.code || String(e) };
     }
   }
 
@@ -171,8 +179,9 @@ export class Fetcher {
     const secure = url.protocol === 'https:';
     return new Promise((resolve, reject) => {
       const started = performance.now();
-      const signal = AbortSignal.timeout(timeoutMs); // whole-hop deadline, so a drip-feed cannot hold us
-      const fail = (e: Error) => reject(signal.aborted ? new Error(`Timed out after ${timeoutMs} ms`) : e);
+      const timeout = AbortSignal.timeout(timeoutMs); // whole-hop deadline, so a drip-feed cannot hold us
+      const signal = AbortSignal.any([timeout, this.stop.signal]);
+      const fail = (e: Error) => reject(timeout.aborted ? new Error(`Timed out after ${timeoutMs} ms`) : e);
       const req = (secure ? https : http).request(url, {
         method: body === undefined ? 'GET' : 'POST',
         agent: secure ? this.agents.https : this.agents.http,

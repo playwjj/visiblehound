@@ -182,6 +182,19 @@ describe('sites and audits', () => {
     expect(a.error).toContain('ECONNREFUSED');
     expect(await db().selectFrom('jobs').selectAll().execute()).toEqual([]);
   });
+  it('does not wait for a competitor that asks for very slow crawling', async () => {
+    const slow = createServer((_, res) => res.end('User-agent: *\nCrawl-delay: 60'));
+    await new Promise<void>((r) => slow.listen(0, '127.0.0.1', r));
+    const { id } = (await call('POST', '/api/sites', { name: 'Slow rival', url: targetUrl, maxPages: 1, schedule: 'off', competitors: [`http://127.0.0.1:${(slow.address() as AddressInfo).port}`] })).body;
+    await drain();
+    slow.close();
+    const [a] = (await call('GET', `/api/sites/${id}/audits`)).body;
+    expect(a).toMatchObject({ status: 'done' });
+    const reports = (await call('GET', `/api/audits/${a.id}`)).body as AuditReport[];
+    expect(reports).toHaveLength(1);
+    expect(reports[0]!.notes.some((n) => n.en.includes('asks for 60 s between requests') && n.zh.includes('间隔 60 秒'))).toBe(true);
+    await call('DELETE', `/api/sites/${id}`);
+  });
   it('gives up at once on an address that is not allowed', async () => {
     const bad = (await call('POST', '/api/sites', { name: 'Scheme', url: 'http://169.254.169.254/', schedule: 'off' })).body.id;
     const { policy } = await import('../src/env.ts');

@@ -2,6 +2,14 @@
 
 Any change to weights, thresholds or checks that can move a score is listed under **Scoring**.
 
+## Unreleased
+
+- Web: a competitor's audit now has 5 minutes. A competitor that asks for a long Crawl-delay used to hold back your own result for ten minutes or more. Fewer of its sitemaps and pages are read so that it fits (sitemaps that could not be read are not judged); if it cannot fit, it is skipped with the reason in the report notes.
+
+**Scoring**
+
+- No change for your own site. A competitor with a Crawl-delay may be scored on fewer pages.
+
 ## 0.4.0 (2026-12-29)
 
 - **New, experimental:** citation sampling through the official Perplexity Agent API, with your own key. Ask your own questions on demand, daily or weekly, and see how many answers mention or cite your site, always with the sample size and a 95% interval. Raw answers and their sources are kept. Tested against a simulated API; not yet verified with a real key.

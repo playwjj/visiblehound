@@ -2,7 +2,11 @@ import { gunzipSync } from 'node:zlib';
 import type { Fetcher } from './fetcher.ts';
 import { sameSite } from './page.ts';
 
-export interface SitemapResult { found: string[]; urls: string[]; errors: string[] }
+export interface SitemapResult {
+  found: string[]; urls: string[]; errors: string[];
+  /** Files were left unread for lack of time, so missing URLs prove nothing. */
+  cutShort?: boolean;
+}
 
 const MAX_FILES = 8;
 
@@ -20,11 +24,11 @@ export function parseSitemap(xml: string): { kind: 'index' | 'urlset'; urls: str
   return { kind: root[1]!.toLowerCase() === 'urlset' ? 'urlset' : 'index', urls };
 }
 
-export async function loadSitemaps(fetcher: Fetcher, origin: string, declared: string[]): Promise<SitemapResult> {
+export async function loadSitemaps(fetcher: Fetcher, origin: string, declared: string[], mayContinue = () => true): Promise<SitemapResult> {
   const out: SitemapResult = { found: [], urls: [], errors: [] };
   const queue = declared.length ? [...declared] : [`${origin}/sitemap.xml`];
   const seen = new Set<string>();
-  while (queue.length && seen.size < MAX_FILES) {
+  while (queue.length && seen.size < MAX_FILES && (!seen.size || mayContinue())) {
     const url = queue.shift()!;
     if (seen.has(url)) continue;
     seen.add(url);
@@ -50,6 +54,7 @@ export async function loadSitemaps(fetcher: Fetcher, origin: string, declared: s
       } catch { /* invalid loc */ }
     }
   }
+  if (queue.length && seen.size < MAX_FILES) out.cutShort = true;
   out.urls = [...new Set(out.urls)];
   return out;
 }

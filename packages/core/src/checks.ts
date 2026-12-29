@@ -129,10 +129,11 @@ export function buildChecks(ev: Evidence, weights: Record<string, number> = {}):
   const reach = attempted ? pages.length / attempted : 0;
   const sm = ev.sitemap;
   const smBlocked = !sm.found.length && !home;
-  const smScore = smBlocked ? null : !sm.found.length ? 0 : !sm.urls.length ? 0.4 : 0.6 + 0.4 * reach - (sm.errors.length ? 0.1 : 0);
+  const smUnread = !!sm.cutShort && !sm.urls.length;
+  const smScore = smBlocked || smUnread ? null : !sm.found.length ? 0 : !sm.urls.length ? 0.4 : 0.6 + 0.4 * reach - (sm.errors.length ? 0.1 : 0);
   add({
     id: 'sitemap', group: 'A', evidence: 'strong', title: l('sitemap 可用', 'Usable sitemap'), score: smScore, status: smScore === null ? 'unknown' : sm.errors.length && smScore >= 0.8 ? 'warn' : grade(smScore),
-    summary: smBlocked ? unreadable : !sm.found.length ? l('没有找到可解析的 sitemap', 'No parsable sitemap found') : l(`${sm.found.length} 个文件，${sm.urls.length} 个本站 URL，抽样 ${attempted} 页中 ${pages.length} 页可读`, `${sm.found.length} file(s), ${sm.urls.length} same-site URLs; ${pages.length} of ${attempted} sampled pages readable`),
+    summary: smBlocked ? unreadable : smUnread ? l('时间不够，没有读完 sitemap，无法判断', 'Not enough time to read the sitemaps, so this was not judged') : !sm.found.length ? l('没有找到可解析的 sitemap', 'No parsable sitemap found') : l(`${sm.found.length} 个文件，${sm.urls.length} 个本站 URL，抽样 ${attempted} 页中 ${pages.length} 页可读`, `${sm.found.length} file(s), ${sm.urls.length} same-site URLs; ${pages.length} of ${attempted} sampled pages readable`),
     details: [...sm.errors.slice(0, 5).map((e) => l(e, e)), ...ev.failed.slice(0, 5).map((f) => l(`${f.url} → ${f.status || f.error}`, `${f.url} → ${f.status || f.error}`))],
     fix: smScore !== null && (smScore < 0.8 || sm.errors.length) ? l('提供 /sitemap.xml 并在 robots.txt 中用 Sitemap: 声明；移除失效的 URL 与 sitemap 声明', 'Serve /sitemap.xml, declare it with Sitemap: in robots.txt, and drop dead URLs and sitemap entries') : undefined,
   });

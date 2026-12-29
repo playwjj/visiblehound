@@ -116,6 +116,50 @@ describe('audit', () => {
     const r = await run(await serve(site({ '/robots.txt': (_, res) => { res.statusCode = 503; res.end(); } })));
     expect(check(r, 'robots-other')).toMatchObject({ status: 'unknown' });
   });
+  it('fits the sample into a time limit, or fails early instead of reporting half an audit', async () => {
+    const urls = Array.from({ length: 40 }, (_, i) => `/p${i}`);
+    let hits = 0;
+    const slow = (delay: number) => site({
+      '/robots.txt': (_, res) => { hits++; res.end(`User-agent: *\nCrawl-delay: ${delay}`); },
+      '/sitemap.xml': (req, res) => res.end(`<urlset>${urls.map((u) => `<url><loc>http://${req.headers.host}${u}</loc></url>`).join('')}</urlset>`),
+      ...Object.fromEntries(urls.map((u) => [u, page(u)])),
+    });
+    const maxDurationMs = 4000;
+    const r = await run(await serve(slow(0.1)), { maxDurationMs });
+    expect(r.durationMs).toBeLessThan(maxDurationMs);
+    expect(r.pages.length).toBeGreaterThan(5);
+    expect(r.pages.length).toBeLessThan(41);
+    expect(r.probes.every((p) => p.outcome === 'ok')).toBe(true);
+    expect(r.notes.some((n) => n.en.includes(`sample reduced to ${r.pages.length} page`))).toBe(true);
+
+    hits = 0;
+    const t = Date.now();
+    await expect(run(await serve(slow(2)), { maxDurationMs })).rejects.toThrow('asks for 2 s between requests');
+    expect(Date.now() - t).toBeLessThan(1000);
+    expect(hits).toBe(1);
+
+    // Reading a long sitemap index must not use up the time the crawler probes need.
+    const index = await serve(site({
+      '/robots.txt': 'User-agent: *\nCrawl-delay: 0.25',
+      '/sitemap.xml': (req, res) => res.end(`<sitemapindex>${urls.map((u) => `<sitemap><loc>http://${req.headers.host}/s${u}</loc></sitemap>`).join('')}</sitemapindex>`),
+      ...Object.fromEntries(urls.map((u) => [`/s${u}`, ((req, res) => res.end(`<urlset><url><loc>http://${req.headers.host}/a</loc></url></urlset>`)) as Handler])),
+    }));
+    const full = await run(index, { maxDurationMs });
+    expect(full.durationMs).toBeLessThan(maxDurationMs);
+    expect(full.probes.length).toBeGreaterThan(3);
+    expect(full.probes.every((p) => p.outcome === 'ok')).toBe(true);
+    expect(check(full, 'sitemap')).toMatchObject({ score: null, status: 'unknown' }); // unread is not a finding
+
+    // A server that hangs is stopped at the limit, and nothing is sent afterwards.
+    let late = 0;
+    const hang = await serve(site({ '/a': () => { late++; }, '/b': () => { late++; } }));
+    const t2 = Date.now();
+    await expect(run(hang, { maxDurationMs: 700 })).rejects.toThrow('Not finished within');
+    expect(Date.now() - t2).toBeLessThan(1500);
+    const sent = late;
+    await new Promise((x) => setTimeout(x, 200));
+    expect(late).toBe(sent);
+  });
   it('gives a Crawl-delay fix that keeps the * restrictions', async () => {
     const r = await run(await serve(site({ '/robots.txt': 'User-agent: *\nDisallow: /admin/\n\nUser-agent: Claude-SearchBot\nCrawl-delay: 10\n\nUser-agent: BadBot\nDisallow: /' })));
     expect(check(r, 'robots-search').status).toBe('warn');

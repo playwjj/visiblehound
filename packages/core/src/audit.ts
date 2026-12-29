@@ -19,6 +19,13 @@ export interface AuditOptions {
   ignoreRobots?: boolean;
   deep?: { judge: DeepJudge; pages?: number };
   onProgress?: (message: L) => void;
+  /** Give up fetching after this long. The page sample shrinks to fit; an audit that cannot fit fails early. */
+  maxDurationMs?: number;
+}
+
+/** The audit does not fit in `maxDurationMs`. There is no partial report: missing requests would read as findings. */
+export class TimeLimitError extends Error {
+  constructor(readonly text: L) { super(text.en); }
 }
 
 const MAX_CRAWL_MS = 5 * 60_000;
@@ -45,9 +52,11 @@ export async function audit(input: string, options: AuditOptions = {}): Promise<
   const target = normalizeTarget(input);
   const fetcher = new Fetcher(options.policy);
   const say = (zh: string, en: string) => options.onProgress?.(l(zh, en));
+  const timer = options.maxDurationMs === undefined ? undefined : setTimeout(() => fetcher.close(), options.maxDurationMs);
   try {
     return await run(target, started, fetcher, options, say);
   } finally {
+    clearTimeout(timer);
     fetcher.close();
   }
 }
@@ -64,6 +73,10 @@ async function run(target: string, started: number, fetcher: Fetcher, options: A
 
   say('读取 robots.txt', 'Reading robots.txt');
   const robotsRes = await fetcher.get(new URL('/robots.txt', target).href);
+  const limit = options.maxDurationMs ?? Infinity;
+  const minutes = Math.round(limit / 6000) / 10;
+  const inTime = () => { if (fetcher.closed) throw new TimeLimitError(l(`${minutes} 分钟内没有完成，已停止`, `Not finished within ${minutes} min, so it was stopped`)); };
+  inTime();
   if (!robotsRes.status) throw new Error(robotsRes.error ?? 'No response');
   // A redirect such as example.com -> www.example.com moves the audit to the final host.
   const home0 = new URL(target);
@@ -84,8 +97,15 @@ async function run(target: string, started: number, fetcher: Fetcher, options: A
   const host = new URL(homeUrl).host;
   if (delay) fetcher.setInterval(host, delay * 1000);
   const interval = Math.max((delay ?? 0) * 1000, fetcher.policy.minIntervalMs, 1);
-  const pageCap = Math.max(1, Math.min(maxPages, Math.floor(MAX_CRAWL_MS / interval)));
-  if (pageCap < maxPages) notes.push(l(`遵守 Crawl-delay: ${delay} 秒，抽样减为 ${pageCap} 页`, `Honouring Crawl-delay: ${delay} s, sample reduced to ${pageCap} page(s)`));
+  const agents = options.probe === false ? [] : list.crawlers.filter((c) => c.core && c.purpose === 'search' && c.userAgent);
+  // Probes of the home page (and of one more page, if any are sampled) and one browser request.
+  const probeCount = (extraPages: number) => (agents.length ? agents.length * (extraPages > 0 ? 2 : 1) + 1 : 0);
+  /** Requests to this host that still fit; the first may have to wait for its turn. */
+  const slots = () => Math.floor((limit - (Date.now() - started)) / interval);
+  const mustFit = (requests: number) => {
+    if (requests > slots()) throw new TimeLimitError(l(`对方要求每次请求间隔 ${interval / 1000} 秒，${minutes} 分钟内完不成，已跳过`, `It asks for ${interval / 1000} s between requests, which does not fit in ${minutes} min, so it was skipped`));
+  };
+  mustFit(3 + probeCount(0)); // home page, sitemap, llms.txt
 
   say('抓取首页', 'Fetching the home page');
   const pages: PageFacts[] = [];
@@ -105,7 +125,7 @@ async function run(target: string, started: number, fetcher: Fetcher, options: A
 
   say('读取 sitemap', 'Reading sitemaps');
   const [sitemap, llms, icon] = await Promise.all([
-    loadSitemaps(fetcher, new URL(homeUrl).origin, robots.sitemaps),
+    loadSitemaps(fetcher, new URL(homeUrl).origin, robots.sitemaps, () => slots() > probeCount(1) + 4), // room for llms.txt, the icon, a page and a redirect
     fetcher.get(new URL('/llms.txt', homeUrl).href),
     home?.favicon ? null : fetcher.get(new URL('/favicon.ico', homeUrl).href),
   ]);
@@ -113,6 +133,13 @@ async function run(target: string, started: number, fetcher: Fetcher, options: A
   const strip = (u: string) => u.replace(/\/$/, '');
   const pool = (sitemap.urls.length ? sitemap.urls : (home?.internalLinks ?? []))
     .filter((u) => strip(u) !== strip(homeUrl) && strip(u) !== strip(home?.url ?? '') && !/\.(pdf|jpe?g|png|gif|webp|svg|zip|mp4|xml|json|docx?|xlsx?)$/i.test(new URL(u).pathname));
+  inTime();
+  mustFit(probeCount(0));
+  const pageCap = Math.max(1, Math.min(maxPages, Math.floor(MAX_CRAWL_MS / interval), slots() - probeCount(1))); // one request to spare
+  if (pageCap < maxPages) {
+    notes.push(delay ? l(`遵守 Crawl-delay: ${delay} 秒，抽样减为 ${pageCap} 页`, `Honouring Crawl-delay: ${delay} s, sample reduced to ${pageCap} page(s)`)
+      : l(`为在时限内完成，抽样减为 ${pageCap} 页`, `Sample reduced to ${pageCap} page(s) to finish in time`));
+  }
   const chosen = sample(pool.filter(mayRead), pageCap - 1);
   // A site that refuses its home page gets no page-by-page hammering.
   if (home) {
@@ -149,7 +176,7 @@ async function run(target: string, started: number, fetcher: Fetcher, options: A
   if (options.probe !== false) {
     say('以搜索爬虫 UA 实抓', 'Fetching with search crawler user agents');
     const probeUrls = [homeUrl, ...(home ? chosen.slice(0, 1) : [])];
-    const jobs = list.crawlers.filter((c) => c.core && c.purpose === 'search' && c.userAgent)
+    const jobs = agents
       .flatMap((c) => probeUrls.filter((u) => isAllowed(robots, c.token, u)).map((url) => ({ c, url })));
     await pooled(jobs, 3, async ({ c, url }) => {
       const r = record(c.token, await fetcher.get(url, c.userAgent));
@@ -164,6 +191,7 @@ async function run(target: string, started: number, fetcher: Fetcher, options: A
     probes.sort((a, b) => (rank.get(a.agent) ?? -1) - (rank.get(b.agent) ?? -1));
   }
 
+  inTime();
   const ev: Evidence = {
     origin: home?.url ?? homeUrl, home, pages, failed, crawlers, probes, probesSkipped: options.probe === false, sitemap, llms,
     favicon: !!home?.favicon || (icon?.status === 200 && !isHtml(icon)),
