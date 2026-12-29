@@ -57,6 +57,9 @@ export const BUILTIN: CrawlerList = {
     extra('LinkupBot', 'Linkup', 'search'),
     extra('Applebot', 'Apple', 'search', 'yes'),
     extra('Baiduspider', 'Baidu', 'search'),
+    // SEO index crawler (also feeds the Yep search engine); not an AI answer engine, so 'other', never scored.
+    // Token and robots.txt obedience per ahrefs.com/robot, checked 2026-12-29.
+    extra('AhrefsBot', 'Ahrefs', 'other', 'yes'),
     extra('Kimi-SearchBot', 'Moonshot AI', 'search', 'yes'),
     extra('KimiBot', 'Moonshot AI', 'training', 'yes'),
     extra('Kimi-User', 'Moonshot AI', 'user'),

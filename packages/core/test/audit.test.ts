@@ -112,6 +112,14 @@ describe('audit', () => {
     expect(check(r, 'robots-search').status).toBe('pass');
     expect(r.vetoes).toEqual([]);
   });
+  it('reports a blocked AhrefsBot as informational, without a search warning', async () => {
+    const r = await run(await serve(site({ '/robots.txt': 'User-agent: AhrefsBot\nDisallow: /' })));
+    const other = check(r, 'robots-other');
+    expect(other.summary.en).toBe('1 blocked: AhrefsBot');
+    expect(other.status).toBe('info');
+    expect(check(r, 'robots-search').status).toBe('pass');
+    expect(r.vetoes).toEqual([]);
+  });
   it('does not claim that nothing is blocked when robots.txt is unavailable', async () => {
     const r = await run(await serve(site({ '/robots.txt': (_, res) => { res.statusCode = 503; res.end(); } })));
     expect(check(r, 'robots-other')).toMatchObject({ status: 'unknown' });
@@ -164,6 +172,8 @@ describe('audit', () => {
     const r = await run(await serve(site({ '/robots.txt': 'User-agent: *\nDisallow: /admin/\n\nUser-agent: Claude-SearchBot\nCrawl-delay: 10\n\nUser-agent: BadBot\nDisallow: /' })));
     expect(check(r, 'robots-search').status).toBe('warn');
     expect(check(r, 'robots-search').fix!.en).toContain('copy in the path rules of the `*` group');
+    expect(check(r, 'robots-search').fix!.en).toContain('Do not just add `Allow: /`');
+    expect(check(r, 'robots-search').fix!.zh).toContain('不要只补 `Allow: /`');
   });
   it('reports a WAF that refuses crawler user agents as suspected', async () => {
     const waf: Handler = (req, res) => { if (/PerplexityBot/.test(req.headers['user-agent']!)) { res.statusCode = 403; return res.end('no'); } site()(req, res); };

@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { VERSION } from '../src/version.ts';
 import { describe, expect, it } from 'vitest';
-import { isAddressAllowed, mergeCrawlers, normalizeTarget, parseCommunityList, robotsSnippet, validateWeights } from '../src/index.ts';
+import { BUILTIN, isAddressAllowed, mergeCrawlers, normalizeTarget, parseCommunityList, robotsSnippet, validateWeights } from '../src/index.ts';
 import { DEFAULT_WEIGHTS } from '../src/checks.ts';
 import { isSelfContained } from '../src/content.ts';
 import type { FetchResult } from '../src/fetcher.ts';
@@ -159,6 +159,16 @@ describe('lists, weights and generators', () => {
     expect(list.crawlers.find((c) => c.token === 'GPTBot')?.purpose).toBe('training');
     expect(list.crawlers.find((c) => c.token === 'Bot1')).toMatchObject({ purpose: 'search', core: true });
     expect(list.crawlers.some((c) => c.token === 'CCBot')).toBe(false);
+  });
+  it('builtin list carries the informational crawlers site owners name in robots.txt', () => {
+    const byToken = new Map(BUILTIN.crawlers.map((c) => [c.token, c]));
+    for (const token of ['ExaSearchBot', 'LinkupBot', 'Applebot', 'Baiduspider', 'AhrefsBot']) {
+      expect(byToken.get(token), token).toMatchObject({ core: false });
+    }
+    // AhrefsBot is an SEO index crawler, not an AI answer engine: reported, but never as a search opt-out.
+    expect(byToken.get('AhrefsBot')).toMatchObject({ vendor: 'Ahrefs', purpose: 'other', robotsApplies: 'yes' });
+    // User-triggered fetchers stay out of the informational search list.
+    expect(byToken.has('ExaUser')).toBe(false);
   });
   it('generated robots rules keep existing * restrictions and do what they say', () => {
     const existing = 'User-agent: *\nAllow: /\nDisallow: /admin/';
