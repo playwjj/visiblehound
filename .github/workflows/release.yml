@@ -18,6 +18,17 @@ jobs:
         run: |
           awk -v v="${GITHUB_REF_NAME#v}" '/^## /{on = ($2 == v); next} on' CHANGELOG.md > /tmp/notes.md
           grep -q '[^[:space:]]' /tmp/notes.md || { echo "::error::CHANGELOG.md has no section for ${GITHUB_REF_NAME#v}"; exit 1; }
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: pnpm
+      # The CLI is not on npm: users run this file by its release address.
+      - name: Pack the CLI
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm --filter visiblehound exec pnpm pack --pack-destination /tmp/cli
+          test "$(npx --yes "file:/tmp/cli/visiblehound-${GITHUB_REF_NAME#v}.tgz" --version)" = "${GITHUB_REF_NAME#v}"
       - name: Docker metadata
         id: meta
         uses: docker/metadata-action@v6
@@ -42,3 +53,5 @@ jobs:
       - uses: softprops/action-gh-release@v3
         with:
           body_path: /tmp/notes.md
+          files: /tmp/cli/*.tgz
+          fail_on_unmatched_files: true

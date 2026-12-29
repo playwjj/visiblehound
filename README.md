@@ -47,14 +47,13 @@ Alert webhooks receive JSON: `{"text", "site", "target", "changes", "url"}`.
 
 ## Command line
 
-Needs Node.js 22 or newer. The npm package is not published yet, so build from source:
+Needs Node.js 22 or newer. Run it straight from the GitHub release:
 
 ```bash
-pnpm install && pnpm build
-node packages/cli/dist/cli.js audit example.com
+npx --yes https://github.com/playwjj/visiblehound/releases/download/v0.3.0/visiblehound-0.3.0.tgz audit example.com
 ```
 
-Once published, the same command is `npx visiblehound audit example.com`.
+Or install the `visiblehound` command with `npm install -g` and the same address. VisibleHound is not published on npm, so do not run `npx visiblehound` without the address. To build from source, run `pnpm install && pnpm build`, then `node packages/cli/dist/cli.js`.
 
 ```bash
 visiblehound audit example.com --format html,json,md       # write reports

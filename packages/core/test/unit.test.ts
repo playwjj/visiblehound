@@ -180,7 +180,7 @@ describe('release', () => {
     const root = new URL('../../../', import.meta.url);
     const read = (path: string) => readFile(new URL(path, root), 'utf8');
     for (const dir of ['', 'apps/api/', 'apps/web/', 'packages/core/', 'packages/cli/']) expect(JSON.parse(await read(`${dir}package.json`)).version, dir || 'root').toBe(VERSION);
-    expect(await read('packages/cli/templates/github-action.yml')).toContain(`visiblehound@${VERSION} `);
+    for (const file of ['README.md', 'README.zh-CN.md', 'packages/cli/templates/github-action.yml']) expect(await read(file), file).toContain(`/releases/download/v${VERSION}/visiblehound-${VERSION}.tgz audit `);
     expect(await read('CHANGELOG.md')).toContain(`\n## ${VERSION} (`);
   });
 });
