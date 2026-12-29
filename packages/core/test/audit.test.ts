@@ -101,6 +101,26 @@ describe('audit', () => {
     expect(search.vetoes.map((v) => [v.id, v.confidence])).toEqual([['search-crawler-blocked', 'confirmed']]);
     expect(search.probes.some((p) => p.agent === 'OAI-SearchBot')).toBe(false);
   });
+  it('reports a blocked search crawler outside the core list without scoring it', async () => {
+    const open = await run(await serve(site()));
+    expect(check(open, 'robots-other')).toMatchObject({ status: 'info', summary: { en: 'None blocked' } });
+    const r = await run(await serve(site({ '/robots.txt': 'User-agent: ExaSearchBot\nDisallow: /\n\nUser-agent: GPTBot\nDisallow: /' })));
+    const other = check(r, 'robots-other');
+    expect(other.status).toBe('warn');
+    expect(other.summary.en).toBe('2 blocked: ExaSearchBot, GPTBot');
+    expect(other.details[0]!.en).toContain('(1): ExaSearchBot.');
+    expect(check(r, 'robots-search').status).toBe('pass');
+    expect(r.vetoes).toEqual([]);
+  });
+  it('does not claim that nothing is blocked when robots.txt is unavailable', async () => {
+    const r = await run(await serve(site({ '/robots.txt': (_, res) => { res.statusCode = 503; res.end(); } })));
+    expect(check(r, 'robots-other')).toMatchObject({ status: 'unknown' });
+  });
+  it('gives a Crawl-delay fix that keeps the * restrictions', async () => {
+    const r = await run(await serve(site({ '/robots.txt': 'User-agent: *\nDisallow: /admin/\n\nUser-agent: Claude-SearchBot\nCrawl-delay: 10\n\nUser-agent: BadBot\nDisallow: /' })));
+    expect(check(r, 'robots-search').status).toBe('warn');
+    expect(check(r, 'robots-search').fix!.en).toContain('copy in the path rules of the `*` group');
+  });
   it('reports a WAF that refuses crawler user agents as suspected', async () => {
     const waf: Handler = (req, res) => { if (/PerplexityBot/.test(req.headers['user-agent']!)) { res.statusCode = 403; return res.end('no'); } site()(req, res); };
     const r = await run(await serve(waf));

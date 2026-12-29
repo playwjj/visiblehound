@@ -2,6 +2,17 @@
 
 Any change to weights, thresholds or checks that can move a score is listed under **Scoring**.
 
+## Unreleased
+
+- Search crawlers outside the scored list, such as ExaSearchBot, are now reported when robots.txt blocks them. Before, the audit could say "None blocked" even after `crawlers update`. The check is now called *Other AI crawlers (not scored)* and shows a warning in this case.
+- That check no longer says "None blocked" when robots.txt could not be read.
+- Built-in crawler list: added ExaSearchBot, LinkupBot, Applebot and Baiduspider (informational). They also appear in log statistics from now on.
+- The advice for groups that only have Crawl-delay is corrected: copy the rules of the `*` group. Adding just `Allow: /` would open paths that `*` disallows.
+
+**Scoring**
+
+- No change.
+
 ## 0.3.0 (2026-12-29)
 
 - **Removed:** PDF export, in the web app and the CLI (`--format pdf`). The HTML report is one self-contained file; to get a PDF, print it from your browser. The Docker image no longer includes Chromium and is much smaller.

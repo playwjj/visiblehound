@@ -51,7 +51,12 @@ export const BUILTIN: CrawlerList = {
     core('Perplexity-User', 'Perplexity', 'user', 'no'),
     core('meta-externalfetcher', 'Meta', 'user', 'no'),
     core('Amzn-User', 'Amazon', 'user', 'no'),
-    // Informational only. Chinese engines and others site owners meet in logs; from ai.robots.txt, 2026-12-29.
+    // Informational only. Chinese engines and others site owners meet in logs or name in robots.txt.
+    // From ai.robots.txt, 2026-12-29, except Baiduspider, which that list leaves out.
+    extra('ExaSearchBot', 'Exa', 'search'),
+    extra('LinkupBot', 'Linkup', 'search'),
+    extra('Applebot', 'Apple', 'search', 'yes'),
+    extra('Baiduspider', 'Baidu', 'search'),
     extra('Kimi-SearchBot', 'Moonshot AI', 'search', 'yes'),
     extra('KimiBot', 'Moonshot AI', 'training', 'yes'),
     extra('Kimi-User', 'Moonshot AI', 'user'),

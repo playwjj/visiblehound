@@ -57,7 +57,7 @@ export function buildChecks(ev: Evidence, weights: Record<string, number> = {}):
       ? l(`robots.txt 无法读取（HTTP ${ev.robots.status || '无响应'}）；按 RFC 9309，5xx 会被爬虫当作全站禁止`, `robots.txt is unavailable (HTTP ${ev.robots.status || 'no response'}); under RFC 9309 crawlers treat a 5xx as a full disallow`)
       : not.length
         ? l(`未完全放行：${names(not)}`, `Not fully allowed: ${names(not)}`)
-        : l(`${search.length} 个搜索类爬虫全部放行${ev.robots.state !== 'ok' ? '（没有有效的 robots.txt，默认放行）' : ''}`, `All ${search.length} search crawlers allowed${ev.robots.state !== 'ok' ? ' (no valid robots.txt, so allowed by default)' : ''}`),
+        : l(`${search.length} 个计分的搜索类爬虫全部放行${ev.robots.state !== 'ok' ? '（没有有效的 robots.txt，默认放行）' : ''}`, `All ${search.length} scored search crawlers allowed${ev.robots.state !== 'ok' ? ' (no valid robots.txt, so allowed by default)' : ''}`),
     details: [
       ...not.map((c) => ({
         blocked: l(`${c.token}（${c.vendor}）：首页被禁止，等于退出该引擎的回答`, `${c.token} (${c.vendor}): home page disallowed, which opts out of that engine's answers`),
@@ -68,15 +68,20 @@ export function buildChecks(ev: Evidence, weights: Record<string, number> = {}):
       })[c.access]),
       ...(ev.robots.state === 'html' ? [l('/robots.txt 返回的是 HTML 页面，不是 robots 文件', '/robots.txt returns an HTML page, not a robots file')] : []),
     ],
-    fix: not.length ? l('用 `visiblehound fix robots <域名>` 生成放行片段；只有 Crawl-delay 的组请补一行 `Allow: /`', 'Generate an allow block with `visiblehound fix robots <domain>`; add `Allow: /` to any group that only has Crawl-delay') : undefined,
+    fix: not.length ? l('用 `visiblehound fix robots <域名>` 生成放行片段；只有 Crawl-delay 的组，请把 `*` 组的路径规则复制进去（`Disallow: /` 除外；没有可复制的就写一行空的 `Disallow:`）。不要只补 `Allow: /`：具名组不继承 `*` 组，那样会放开 `*` 组禁止的路径', 'Generate an allow block with `visiblehound fix robots <domain>`; in any group that only has Crawl-delay, copy in the path rules of the `*` group (except `Disallow: /`; if there are none to copy, add an empty `Disallow:`). Do not just add `Allow: /`: a named group does not inherit from `*`, so that would open the paths `*` disallows') : undefined,
   });
 
-  const others = ev.crawlers.filter((c) => c.purpose !== 'search' && c.access === 'blocked');
-  const unsure = ev.crawlers.filter((c) => c.core && c.purpose !== 'search' && c.access === 'ambiguous');
+  // Everything robots-search does not score. Search crawlers go first so that the cut-off below never hides them.
+  const rest = ev.crawlers.filter((c) => !(c.core && c.purpose === 'search'));
+  const minorSearch = rest.filter((c) => c.purpose === 'search' && c.access === 'blocked');
+  const others = [...minorSearch, ...rest.filter((c) => c.purpose !== 'search' && c.access === 'blocked')];
+  const unsure = rest.filter((c) => (c.core || c.purpose === 'search') && c.access === 'ambiguous');
   add({
-    id: 'robots-other', group: 'A', evidence: 'strong', title: l('训练类与用户触发类爬虫', 'Training and user-triggered crawlers'), score: null, status: 'info',
-    summary: others.length ? l(`已封锁 ${others.length} 个：${names(others.slice(0, 12))}${others.length > 12 ? '…' : ''}`, `${others.length} blocked: ${names(others.slice(0, 12))}${others.length > 12 ? '…' : ''}`) : l('均未封锁', 'None blocked'),
+    id: 'robots-other', group: 'A', evidence: 'strong', title: l('其他 AI 爬虫（不计分）', 'Other AI crawlers (not scored)'), score: null,
+    status: ev.robots.state === 'unavailable' ? 'unknown' : minorSearch.length ? 'warn' : 'info',
+    summary: ev.robots.state === 'unavailable' ? l('robots.txt 无法读取，无法判定', 'robots.txt is unavailable, so this cannot be judged') : others.length ? l(`已封锁 ${others.length} 个：${names(others.slice(0, 12))}${others.length > 12 ? '…' : ''}`, `${others.length} blocked: ${names(others.slice(0, 12))}${others.length > 12 ? '…' : ''}`) : l('均未封锁', 'None blocked'),
     details: [
+      ...(minorSearch.length ? [l(`其中搜索类 ${minorSearch.length} 个：${names(minorSearch)}。封锁等于退出这些引擎的回答；如非有意，请删除或修改 robots.txt 中对应的规则`, `Search crawlers among them (${minorSearch.length}): ${names(minorSearch)}. Blocking opts out of those engines' answers; if that is not intended, remove or change the matching robots.txt rules`)] : []),
       ...(unsure.length ? [l(`结论取决于解析器：${names(unsure)}。它们的组只有 Crawl-delay，按 RFC 9309 会与下一组合并而被禁止`, `Parser-dependent: ${names(unsure)}. Their groups hold only Crawl-delay, so under RFC 9309 they merge with the next group and are disallowed`)] : []),
       l('封锁训练类爬虫不影响 AI 搜索可见度，是正当选择，不扣分', 'Blocking training crawlers does not affect AI search visibility; it is a legitimate choice and costs no points'),
       l('OpenAI、Perplexity、Meta、Amazon 声明用户触发的抓取可能不受 robots.txt 约束；Anthropic 声明遵守', 'OpenAI, Perplexity, Meta and Amazon say user-triggered fetches may not follow robots.txt; Anthropic says it does'),
