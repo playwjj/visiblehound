@@ -1,0 +1,15 @@
+{
+  "verifiedOn": "2026-12-29",
+  "sites": [
+    { "target": "docs.python.org/3/", "kind": "docs", "tier": "good", "fact": { "zh": "原始 HTML 有正文，robots.txt 只有 * 组", "en": "Text in raw HTML; robots.txt has only a * group" }, "expect": { "absent": ["client-rendered", "search-crawler-blocked"], "pass": ["server-rendered", "robots-search"] } },
+    { "target": "developer.mozilla.org/en-US/", "kind": "docs", "tier": "good", "fact": { "zh": "原始 HTML 有正文，robots.txt 只有 * 组", "en": "Text in raw HTML; robots.txt has only a * group" }, "expect": { "absent": ["client-rendered", "search-crawler-blocked"], "pass": ["server-rendered", "robots-search"] } },
+    { "target": "404401.xyz", "kind": "own", "tier": "good", "fact": { "zh": "全部爬虫放行，SSR，sitemap 有效，llms.txt 为 404", "en": "All crawlers allowed, SSR, valid sitemap, llms.txt is 404" }, "expect": { "absent": ["client-rendered", "search-crawler-blocked", "waf-block"], "pass": ["server-rendered", "robots-search", "sitemap", "live-access"] } },
+    { "target": "gzhaohong.com", "kind": "own", "tier": null, "fact": { "zh": "封锁训练类但放行搜索类，SSR，sitemap.xml 为 404", "en": "Blocks training but allows search crawlers, SSR, sitemap.xml is 404" }, "expect": { "absent": ["client-rendered", "search-crawler-blocked"], "pass": ["server-rendered", "robots-search"], "fail": ["sitemap"] } },
+    { "target": "starngage.com", "kind": "own", "tier": null, "fact": { "zh": "Cloudflare 按请求特征挑战；Claude-SearchBot 的组只有 Crawl-delay", "en": "Cloudflare challenges by request traits; the Claude-SearchBot group holds only Crawl-delay" }, "expect": { "absent": ["client-rendered", "search-crawler-blocked"], "present": ["waf-block"], "warn": ["robots-search"] } },
+    { "target": "excalidraw.com", "kind": "csr", "tier": "bad", "fact": { "zh": "原始 HTML 去掉脚本后只有约 3 个词", "en": "About 3 words in raw HTML without scripts" }, "expect": { "present": ["client-rendered"], "fail": ["server-rendered"] } },
+    { "target": "app.diagrams.net", "kind": "csr", "tier": "bad", "fact": { "zh": "原始 HTML 去掉脚本后只有约 6 个词", "en": "About 6 words in raw HTML without scripts" }, "expect": { "present": ["client-rendered"] } },
+    { "target": "www.bbc.com/news", "kind": "news", "tier": null, "fact": { "zh": "SSR，但 robots.txt 封锁 OAI-SearchBot 与 PerplexityBot", "en": "SSR, but robots.txt blocks OAI-SearchBot and PerplexityBot" }, "expect": { "present": ["search-crawler-blocked"], "absent": ["client-rendered"], "fail": ["robots-search"] } },
+    { "target": "www.nytimes.com", "kind": "news", "tier": null, "fact": { "zh": "robots.txt 封锁 OAI-SearchBot 与 PerplexityBot，且拒绝本工具（403）", "en": "robots.txt blocks OAI-SearchBot and PerplexityBot, and this tool gets a 403" }, "expect": { "present": ["search-crawler-blocked"], "fail": ["robots-search"] } },
+    { "target": "www.reddit.com", "kind": "community", "tier": null, "fact": { "zh": "robots.txt 对所有爬虫 Disallow: /", "en": "robots.txt has Disallow: / for everyone" }, "expect": { "present": ["search-crawler-blocked"], "fail": ["robots-search"], "unscored": true } }
+  ]
+}

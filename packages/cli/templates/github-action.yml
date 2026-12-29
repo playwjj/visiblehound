@@ -1,0 +1,25 @@
+# Fails when the AI-readability score drops below the threshold.
+name: AI readability
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 3 * * 1"
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      # Pin the version: scoring weights may change between releases.
+      - run: npx --yes visiblehound@0.1.0 audit example.com --min-score 70 --format html,json --out report/audit
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ai-readability-report
+          path: report/

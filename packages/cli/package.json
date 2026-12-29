@@ -1,0 +1,23 @@
+{
+  "name": "visiblehound",
+  "version": "0.1.0",
+  "description": "Is your website visible to AI? Deterministic AI-readability audit for SEO/GEO: AI crawler access, WAF probes, server-side rendering, citable content.",
+  "type": "module",
+  "bin": { "visiblehound": "dist/cli.js" },
+  "files": ["dist", "templates", "README.md", "LICENSE"],
+  "scripts": {
+    "build": "node build.mjs",
+    "prepack": "node build.mjs"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
+    "cheerio": "^1.2.0",
+    "commander": "^14.0.0",
+    "ipaddr.js": "^2.2.0",
+    "zod": "^4.0.0"
+  },
+  "devDependencies": { "@visiblehound/core": "workspace:*" },
+  "engines": { "node": ">=22" },
+  "keywords": ["seo", "geo", "aeo", "ai-crawler", "robots.txt", "gptbot", "claudebot", "perplexitybot", "llms.txt", "audit"],
+  "license": "MIT"
+}
